@@ -242,3 +242,30 @@ test('the funding cycle badge is never hidden by layout rules (split cells use t
   assert.match(css, /#cycle-badge:not\(\.expanded\)::after\{content:attr\(data-tiny\)/);
   assert.match(read('app.js'), /cycleBadge\.dataset\.tiny=/);
 });
+
+test('the main chart keeps loading funding history and its settlement cycle when the screen is split', () => {
+  const app = read('app.js');
+  const onSplit = app.slice(app.indexOf(' onSplit:'), app.indexOf('\n', app.indexOf(' onSplit:')));
+  assert.doesNotMatch(onSplit, /controller\?\.abort\(\)[;,]?(?!.*Controller)/, 'onSplit must not abort the chart data controller');
+  assert.doesNotMatch(onSplit, /(^|[^a-zA-Z])controller\?\.abort/);
+});
+
+test('the cycle badge falls back to the current funding cycle when the official lookup has no value', () => {
+  const app = read('app.js');
+  const source = app.slice(app.indexOf('function updateCycleBadge(){'), app.indexOf('const CYCLE_EXCHANGES='));
+  const badge = {style: {}, dataset: {}, classList: {toggle() {}}};
+  const ctx = {cycleBadge: badge, cycleTransitions: [], officialCycle: null, otherCycles: [], currentCyclePeriod: () => ({hours: 4, source: 'official'}),
+    cycleColor: () => '#f59e0b', $: () => ({value: 'BINGX', selectedOptions: [{text: 'BingX'}]})};
+  vm.createContext(ctx);
+  vm.runInContext(source + ';this.update=updateCycleBadge;', ctx);
+  ctx.update();
+  assert.equal(badge.hidden, false);
+  assert.match(badge.textContent, /BingX 4h/);
+  assert.equal(badge.dataset.tiny, '⚡4h');
+  ctx.currentCyclePeriod = () => ({hours: 2, source: 'observed'});
+  ctx.update();
+  assert.match(badge.textContent, /BingX 2h 추정/);
+  ctx.currentCyclePeriod = () => null;
+  ctx.update();
+  assert.equal(badge.hidden, true, 'no cycle information at all keeps the badge hidden');
+});

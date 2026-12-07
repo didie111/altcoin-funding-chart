@@ -39,9 +39,10 @@ cycleBadge.onclick=()=>{cycleBadge.classList.toggle('expanded');clearTimeout(cyc
 function updateCycleBadge(){const current=currentCyclePeriod();
  const sel=$('exchangeSelect').value,selName=$('exchangeSelect').selectedOptions[0].text;
  const official=officialCycle?.hours??otherCycles.find(o=>o.ex===sel)?.hours??null;
- const hours=official??(current?.source==='observed'?current.hours:null);
+ // 공식 조회값이 없으면 현재 펀딩 정보의 정산 주기(거래소 제공값 또는 관측값)를 씁니다.
+ const hours=official??(current?.hours>0?current.hours:null),source=official||current?.source!=='observed'?'official':'observed';
  const entries=otherCycles.filter(o=>o.hours&&o.ex!==sel).map(o=>({name:o.name,hours:o.hours,source:'official',sel:false}));
- if(hours)entries.push({name:selName,hours,source:official?'official':'observed',sel:true});
+ if(hours)entries.push({name:selName,hours,source,sel:true});
  if(!entries.length){cycleBadge.hidden=true;return;}
  entries.sort((x,y)=>x.hours-y.hours||x.name.localeCompare(y.name));
  const min=entries[0].hours,fast=min<8;cycleBadge.hidden=false;cycleBadge.classList.toggle('fast',fast);cycleBadge.style.background=cycleColor(min);
@@ -1869,7 +1870,9 @@ globalThis.ChartWorkspace?.bind({
  signalSnapshot:localSignalSnapshot,signalCommand:applySignalCommand,
  backtest:setChartBacktest,getMarket:()=>loadedMarket||{ex:$('exchangeSelect').value,symbol:$('symbolInput').value,int:$('intervalSelect').value},
  selectMarket:selectWorkspaceMarket,action:action=>chartViewActions[action]?.(),
- onSplit:()=>{if(all.length)controller?.abort();scannerController?.abort();fundingRankController?.abort();fundingCycleController?.abort();clearTimeout(fundingCycleTimer);},
+ // 분할해도 1번(기준) 차트의 수집은 멈추지 않습니다. 멈추면 펀딩 기록·공식 정산 주기를 못 받아 ⚡4h 배지와 정산 주기 패널이 비었습니다.
+ // 분할 중에는 수집 반복문이 최근 구간에서 스스로 멈춥니다(isMulti).
+ onSplit:()=>{scannerController?.abort();fundingRankController?.abort();fundingCycleController?.abort();clearTimeout(fundingCycleTimer);},
  dispose:()=>{signalSidebar?.dispose();controller?.abort();navigationController?.abort();stopFundingUpdates();clearLocationGuide();clearTimeout(surgeHighlight.timer);clearInterval(surgeHighlight.countdownInterval);},
  schedule,syncFullscreen:syncChartFullscreen,fullscreen:toggleChartFullscreen,jumpDate:()=>$('gotoDateBtn').click(),
  setThresholds:value=>{try{applyThresholds(value);}catch(e){status(e.message,true);}},
