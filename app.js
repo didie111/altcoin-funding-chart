@@ -20,6 +20,8 @@ const chart = LC.createChart($('unified-chart'), {
  crosshair:{mode:LC.CrosshairMode.Normal},handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:false}},rightPriceScale:{minimumWidth:100,borderColor:'#374151'},
  timeScale:{timeVisible:true,secondsVisible:false,rightOffset:3,shiftVisibleRangeOnNewBar:false,lockVisibleTimeRangeOnResize:true,tickMarkFormatter:tickLabel},localization:{locale:'ko-KR',timeFormatter:t=>fullFmt.format(new Date(Number(t)*1000))}
 });
+// 밝은/어두운 모드: 차트 배경·눈금·글자색을 테마에 맞춥니다(캔들 색은 같음).
+if(globalThis.ChartTheme){chart.applyOptions(ChartTheme.chartOptions());ChartTheme.subscribe(()=>{chart.applyOptions(ChartTheme.chartOptions());schedule?.();});}
 // 휴대폰 가격축은 펀딩비 소수 4자리, 정산 주기 'h' 표기로 글자를 줄여 축 폭을 좁힙니다.
 var compactAxisLabels=false;
 const candles=chart.addSeries(LC.CandlestickSeries,{upColor:'#22c55e',downColor:'#ef4444',borderVisible:false,lastValueVisible:false,wickUpColor:'#22c55e',wickDownColor:'#ef4444',priceFormat:{type:'price',precision:8,minMove:0.00000001}},0);
@@ -1340,6 +1342,8 @@ syncThresholdInputs();
 // 지표 패널 매니저 (indicators.js) — 모든 함수/변수 정의가 끝난 뒤 생성
 studyPanels=new StudyPanelManager();buildFundingCards();
 rulerColors.bind({workspace:chartWorkspace,buttonAfter:rulerBtn,onChange:()=>{chartDrawings?.setRulerLocked(rulerColors.isLocked());schedule();},onStatus:status});
+// 상단 "보기 설정" 줄 끝에 ☀ 밝은 모드 / 🌙 어두운 모드 버튼(분할 칸 안에서는 만들지 않음)
+if(globalThis.ChartTheme&&!globalThis.ChartWorkspace?.embedded)ChartTheme.bindToggle($('btnIndicators').parentElement);
 chartDrawings=bindChartDrawings({
  host:rulerHost,workspace:chartWorkspace,chart,rulerColors,rulerButton:rulerBtn,embedded:globalThis.ChartWorkspace?.embedded,history:()=>studyPanels,
  drawOnActive:id=>globalThis.ChartWorkspace?.drawOnActive(id),toolChanged:id=>globalThis.ChartWorkspace?.drawingToolChanged(id),

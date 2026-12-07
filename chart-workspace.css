@@ -322,3 +322,10 @@ body:not(.chart-layout-four) #chartSymbolLabel{max-width:230px}
 @container (max-width:260px){:is(.chart-embedded,.chart-quad) #chartSymbolLabel[data-base]{font-size:0!important;min-width:0!important;flex:0 1 auto;padding-right:2px!important}:is(.chart-embedded,.chart-quad) #chartSymbolLabel[data-base]::before{content:attr(data-base);font-size:11px;font-weight:800;color:#f1f5f9}}
 /* 좁은 칸의 타임프레임 글자가 잘리지 않게 최대 폭 제한을 풂 */
 .chart-touch-overview #intervalSelect{max-width:none!important}
+/* 2026-12-08 ☀ 밝은 모드 / 🌙 어두운 모드 버튼: "보기 설정" 줄 끝의 두 칸짜리 스위치 */
+.theme-toggle{display:inline-flex;align-items:center;gap:2px;padding:2px;margin-left:4px;border:1px solid #475569;border-radius:999px;background:#0f172a;flex:0 0 auto}
+.theme-toggle button{display:inline-flex;align-items:center;justify-content:center;width:34px;height:28px;padding:0;border:0;border-radius:999px;background:transparent;color:#94a3b8;cursor:pointer;transition:background .15s,color .15s}
+.theme-toggle button:hover{color:#e2e8f0;background:#1e293b}
+.theme-toggle button[data-theme=light].active{background:#f59e0b;color:#1f2937;box-shadow:0 0 0 1px #fbbf24,0 2px 8px #f59e0b66}
+.theme-toggle button[data-theme=dark].active{background:#4f46e5;color:#fff;box-shadow:0 0 0 1px #818cf8,0 2px 8px #4f46e566}
+.theme-toggle button:focus-visible{outline:2px solid #60a5fa;outline-offset:1px}
