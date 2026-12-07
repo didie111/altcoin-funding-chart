@@ -269,3 +269,18 @@ test('the cycle badge falls back to the current funding cycle when the official 
   ctx.update();
   assert.equal(badge.hidden, true, 'no cycle information at all keeps the badge hidden');
 });
+
+test('the selected-drawing edit bar keeps a user position inside the chart and resets to the default spot', () => {
+  const Drawings = require('../chart-drawings.js');
+  const d = Object.create(Drawings.prototype);
+  const bar = {hidden: false, offsetWidth: 200, offsetHeight: 35, style: {left: '', top: '', transform: ''}};
+  d.objectBar = bar; d.host = {clientWidth: 400, clientHeight: 300}; d.preferences = {objectBarPosition: {left: 350, top: -20}};
+  d.placeObjectBar();
+  assert.deepEqual({...bar.style}, {left: '196px', top: '4px', transform: 'none'}, 'clamped inside the chart');
+  d.preferences.objectBarPosition = null;
+  d.placeObjectBar();
+  assert.deepEqual({...bar.style}, {left: '', top: '', transform: ''}, 'reset returns to the CSS default (top centre)');
+  const css = read('chart-drawings.css');
+  assert.match(css, /\.drawing-floating\{z-index:55\}/, 'floating bars stay above pane separators (z 50) and below menus (z 60)');
+  assert.match(read('chart-drawings.js'), /makeDialogMovable\(this\.dialog,'settingsDialogPosition'\);this\.makeDialogMovable\(document\.getElementById\('rulerColorsDialog'\),'rulerDialogPosition'\)/);
+});

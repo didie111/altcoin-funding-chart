@@ -88,3 +88,14 @@
 #drawingAxisLabels{position:absolute;inset:0;z-index:11;pointer-events:none;overflow:hidden}
 #chartCursorPrice{position:absolute;z-index:14;pointer-events:none;box-sizing:border-box;min-height:19px;padding:2px 4px;background:#2d3748;color:#fff;font-size:11px;line-height:15px;font-variant-numeric:tabular-nums;text-align:center;border-radius:2px;white-space:nowrap;overflow:hidden}
 #chartCursorPrice[hidden]{display:none}
+
+/* 2026-12-08 설정 창·편집 막대 이동: 제목 줄/⠿를 끌어 옮기고 두 번 눌러 기본 위치 */
+.drawing-dialog-heading.drawing-dialog-drag{cursor:move;touch-action:none;user-select:none;-webkit-user-select:none;margin:-8px -8px 12px;padding:8px 8px 8px 6px;border-radius:7px}
+.drawing-dialog-heading.drawing-dialog-drag:hover{background:#ffffff08}
+.drawing-dialog-heading h2{flex:1;margin:0 0 0 4px}
+.drawing-dialog-grip{color:#94a3b8;font-size:18px;line-height:1;padding:0 2px}
+.drawing-object-toolbar .drawing-grip{order:-1;display:inline-flex;align-items:center;justify-content:center;height:27px}
+.chart-touch-device .drawing-object-toolbar .drawing-grip{width:26px;font-size:22px}
+.chart-touch-device .drawing-dialog-heading.drawing-dialog-drag{padding-block:12px}
+/* 옮긴 막대가 지표 경계선(차트 라이브러리 z-index 50) 위에 놓여도 누를 수 있게 메뉴(60) 바로 아래로 올림 */
+.drawing-floating{z-index:55}
