@@ -234,3 +234,11 @@ test('undo/redo arrows stay visible in split cells and phone overview', () => {
   assert.doesNotMatch(css, /#drawingHistoryControls :is\(#drawingUndo,#drawingRedo,#drawingObjectsToggle\)\{display:none/);
   assert.match(css, /#drawingHistoryControls :is\(#drawingUndo,#drawingRedo\)\{display:flex!important;position:absolute;top:auto;bottom:2px/);
 });
+
+test('the funding cycle badge is never hidden by layout rules (split cells use the short ⚡4h form)', () => {
+  const css = read('chart-workspace.css') + read('chart-drawings.css') + read('dashboard.css');
+  const hiding = css.split('}').filter(rule => /#cycle-badge(?!\[hidden\])[^{,]*(,|\{)/.test(rule) && /display:none/.test(rule.split('{')[1] || ''));
+  assert.deepEqual(hiding, [], 'no CSS rule hides #cycle-badge');
+  assert.match(css, /#cycle-badge:not\(\.expanded\)::after\{content:attr\(data-tiny\)/);
+  assert.match(read('app.js'), /cycleBadge\.dataset\.tiny=/);
+});

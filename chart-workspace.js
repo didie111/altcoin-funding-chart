@@ -162,7 +162,7 @@
    if(embedded||!api)return;next=layoutCount(Number(next));if(mode===next)return;if(maximized>=0)setMaximized(-1);const previous=mode;mode=next;const multi=mode>1;
    doc.body.classList.toggle('chart-layout-four',multi);api.workspace.classList.toggle('chart-quad',multi);grid.classList.toggle('four',multi);grid.dataset.count=String(mode);
    api.favoritesHost?.(multi?grid:null);refreshPresentation();
-   toggle.setAttribute('aria-pressed',String(multi));toggle.title=multi?mode+'분할 화면 · 분할 수 바꾸기':'화면 분할 (2~10분할)';toggle.setAttribute('aria-label',toggle.title);toggle.textContent=layoutLabel(mode);toggle.dataset.short='⊞'+(mode>1?mode:'')+'▾';
+   toggle.setAttribute('aria-pressed',String(multi));toggle.title=multi?mode+'분할 화면 · 분할 수 바꾸기':'화면 분할 (2~10분할)';toggle.setAttribute('aria-label',toggle.title);toggle.textContent=layoutLabel(mode);toggle.dataset.short='⊞'+(mode>1?mode:'')+'▾';toggle.dataset.mini='⊞▾';
    for(const timer of startup)clearTimeout(timer);startup=[];
    for(const frame of frames.filter(f=>Number(f.dataset.chartCell)>=mode)){frame.contentWindow.postMessage({channel,type:'dispose'},win.location.origin);frame.remove();const index=Number(frame.dataset.chartCell);signalViews[index]=null;signalRevisions[index]=null;drawingTools[index]=undefined;cellThresholds[index]=undefined;}
    frames=frames.filter(f=>Number(f.dataset.chartCell)<mode);

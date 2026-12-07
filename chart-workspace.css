@@ -67,7 +67,7 @@ body.chart-layout-four #chart-container>:not(#chartWorkspace){display:none!impor
 .chart-touch-overview #chartTopbar{gap:3px;padding-inline:4px}
 .chart-touch-overview #chartIdentityControls{flex:1 1 auto;min-width:0;gap:3px!important}
 .chart-touch-overview #chartSymbolLabel{display:block;min-width:0;max-width:none;padding-inline:1px;font-size:10px}
-.chart-touch-overview #chartSymbolLabel::after,.chart-touch-overview #cycle-badge,.chart-touch-overview .chart-identity-separator,.chart-touch-overview .chart-market-exchange{display:none}
+.chart-touch-overview #chartSymbolLabel::after,.chart-touch-overview .chart-identity-separator,.chart-touch-overview .chart-market-exchange{display:none}
 .chart-touch-overview #intervalSelect{max-width:48px;padding-inline:1px;font-size:10px}
 .chart-touch-overview #drawingHistoryControls{gap:0}
 .chart-touch-overview #drawingHistoryControls button:not(#chartLayoutToggle):not(.chart-workspace-control):not(#drawingUndo):not(#drawingRedo){display:none!important}
@@ -249,7 +249,8 @@ body:not(.chart-layout-four) #chartSymbolLabel{max-width:230px}
 /* 좁은 분할 칸: 칸 너비 기준으로 정산 배지·보조 버튼을 숨겨 코인 이름과 타임프레임이 겹치지 않게 함 */
 #chartWorkspace,.chart-cell-main{container-type:inline-size}
 #cycle-badge{min-width:34px}
-@container (max-width:420px){.chart-embedded #cycle-badge,.chart-quad #cycle-badge{display:none!important}}
+/* 정산 주기 배지(주황 ⚡4h 등)는 아주 중요하므로 어느 칸에서도 숨기지 않습니다. 좁은 칸은 "⚡4h"로 짧게. */
+@container (max-width:420px){:is(.chart-embedded,.chart-quad) #cycle-badge:not(.expanded){flex:0 0 auto;max-width:none;min-width:0;font-size:0!important;padding:2px 6px!important;border-radius:5px;line-height:1}:is(.chart-embedded,.chart-quad) #cycle-badge:not(.expanded)::after{content:attr(data-tiny);font-size:11px;font-weight:800;color:#111827;white-space:nowrap}}
 @container (max-width:330px){:is(.chart-embedded,.chart-quad) #drawingHistoryControls #drawingObjectsToggle{display:none!important}:is(.chart-embedded,.chart-quad) #chartIdentityControls{gap:2px!important}}
 @container (max-width:240px){:is(.chart-embedded,.chart-quad) #drawingHistoryControls #chartCellDate{display:none!important}:is(.chart-embedded,.chart-quad) #chartSymbolLabel{min-width:36px!important}}
 /* 24시간 변동률 배지 */
@@ -292,3 +293,32 @@ body:not(.chart-layout-four) #chartSymbolLabel{max-width:230px}
 /* 좁은 칸(420px 미만)의 분할 버튼은 PC에서도 "⊞6▾"처럼 짧게 */
 @container (max-width:420px){.chart-quad #chartLayoutToggle{font-size:0!important;padding:3px 6px!important;width:auto!important}.chart-quad #chartLayoutToggle::before{content:attr(data-short);font-size:11px;font-weight:800;color:#cbd5e1}}
 @container (max-width:420px){:is(.chart-embedded,.chart-quad) #drawingHistoryControls #drawingObjectsToggle,:is(.chart-embedded,.chart-quad) .chart-identity-separator{display:none!important}:is(.chart-embedded,.chart-quad) #chartIdentityControls{gap:3px!important}}
+.chart-touch-overview #cycle-badge:not(.expanded){flex:0 0 auto;max-width:none;min-width:0;font-size:0!important;padding:2px 6px!important;border-radius:5px;line-height:1}
+.chart-touch-overview #cycle-badge:not(.expanded)::after{content:attr(data-tiny);font-size:11px;font-weight:800;color:#111827;white-space:nowrap}
+/* 좁은 칸 공간 확보: 코인 이름 최소 폭을 조금 줄임 */
+@container (max-width:260px){:is(.chart-embedded,.chart-quad) #chartSymbolLabel{min-width:34px!important}:is(.chart-embedded,.chart-quad) #intervalSelect{padding-inline:1px!important}}
+/* 좁은 1번(기준) 칸(260px 미만): 정산 배지를 꼭 보이도록 분할 버튼을 "⊞▾"로, 작업 영역 전체화면 버튼은 다른 칸의 같은 버튼을 쓰도록 숨김 */
+@container (max-width:260px){
+ .chart-quad #chartLayoutToggle::before{content:attr(data-mini)!important}
+ .chart-quad #drawingHistoryControls #chartWorkspaceFullscreen{display:none!important}
+ :is(.chart-embedded,.chart-quad) #cycle-badge:not(.expanded){padding:2px 4px!important}
+}
+/* PC 분할 칸(560px 미만): 정산 배지는 "⚡ 정산 4h"로, 분할 버튼은 "⊞4▾"로 줄여 변동률·주기와 겹치지 않게 함(420px 미만은 "⚡4h") */
+@container (max-width:560px){
+ :is(.chart-embedded,.chart-quad) #cycle-badge:not(.expanded){flex:0 0 auto;max-width:none;min-width:0;font-size:0!important;padding:2px 6px!important;border-radius:5px;line-height:1}
+ :is(.chart-embedded,.chart-quad) #cycle-badge:not(.expanded)::after{content:attr(data-short);font-size:11px;font-weight:800;color:#111827;white-space:nowrap}
+ .chart-quad #chartLayoutToggle{font-size:0!important;padding:3px 6px!important;width:auto!important}
+ .chart-quad #chartLayoutToggle::before{content:attr(data-short);font-size:11px;font-weight:800;color:#cbd5e1}
+}
+@container (max-width:420px){:is(.chart-embedded,.chart-quad) #cycle-badge:not(.expanded)::after{content:attr(data-tiny)}}
+@container (max-width:260px){.chart-quad #chartLayoutToggle::before{content:attr(data-mini)!important}}
+/* 1번(기준) 칸이 좁을 때: 날짜 이동은 차트 아래 "날짜로 이동" 버튼으로 하고 상단 버튼은 숨김(440px 미만), 330px 미만은 분할 버튼 "⊞▾" */
+@container (max-width:440px){.chart-quad #drawingHistoryControls #chartCellDate{display:none!important}}
+@container (max-width:330px){.chart-quad #chartLayoutToggle::before{content:attr(data-mini)!important}.chart-quad #chartChange{padding:0 4px;font-size:10px}}
+@container (max-width:330px){:is(.chart-embedded,.chart-quad) #chartSymbolLabel{min-width:30px!important;padding-right:14px}:is(.chart-embedded,.chart-quad) #chartChange{padding:0 4px;font-size:10px}:is(.chart-embedded,.chart-quad) #chartTopbar{gap:3px!important}}
+/* 아주 좁은 칸(280px 미만)은 정산 배지를 우선 보이고 24시간 변동률은 숨김(칸 최대화 시 다시 보임) */
+@container (max-width:280px){:is(.chart-embedded,.chart-quad) #chartChange{display:none!important}}
+/* 좁은 칸(260px 미만): 코인 이름은 USDT를 빼고 표시(AKEUSDT → AKE)해 정산 배지와 함께 보이게 함 */
+@container (max-width:260px){:is(.chart-embedded,.chart-quad) #chartSymbolLabel[data-base]{font-size:0!important;min-width:0!important;flex:0 1 auto;padding-right:2px!important}:is(.chart-embedded,.chart-quad) #chartSymbolLabel[data-base]::before{content:attr(data-base);font-size:11px;font-weight:800;color:#f1f5f9}}
+/* 좁은 칸의 타임프레임 글자가 잘리지 않게 최대 폭 제한을 풂 */
+.chart-touch-overview #intervalSelect{max-width:none!important}
