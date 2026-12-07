@@ -50,7 +50,20 @@ body.chart-layout-four #chart-container>:not(#chartWorkspace){display:none!impor
 .chart-touch-device #chartWorkspace button,.chart-touch-device body>header button{touch-action:manipulation}
 .chart-touch-device body>header input,.chart-touch-device body>header select{font-size:16px}
 .chart-touch-device .pane-scale-controls{opacity:1;pointer-events:auto}
-.chart-touch-overview .pane-scale-controls,.chart-touch-overview .pane-header,.chart-touch-overview #chartLegendToggle{display:none!important}
+/* 2026-12-08: 분할 칸(휴대폰 일반·전체화면)에서도 지표 이름·버튼과 오른쪽 A/L 정렬 버튼을 보입니다. 좁은 칸에 맞게 작게. */
+.chart-touch-overview .pane-header{gap:3px;height:22px;font-size:10px}
+.chart-touch-overview .pane-header-left{gap:2px;padding:0 2px}
+.chart-touch-overview .panel-title{flex:0 0 auto;min-width:38px;max-width:72px;padding:2px 3px;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chart-touch-overview .pane-scale-controls button{width:19px!important;height:19px!important}
+/* 좁은 칸: 이름·보이기·설정·메뉴는 항상, 삭제와 위/아래/최대화는 이름을 두 번 탭했을 때 */
+@container (max-width:260px){.chart-touch-overview .pane-header:not(.pane-tools-open) [data-panel-action="remove"]{display:none!important}}
+.chart-touch-overview .panel-values{display:none!important}
+.chart-touch-overview .pane-tools{gap:1px}
+.chart-touch-overview .pane-tools button,.chart-touch-overview .pane-move-tools button{width:22px!important;height:22px;padding:2px}
+.chart-touch-overview .pane-move-tools{gap:2px;margin-left:2px}
+.chart-touch-overview .pane-scale-controls{gap:1px;padding:1px}
+.chart-touch-overview .pane-scale-controls button{width:19px;height:19px;font-size:10px;line-height:17px}
+.chart-touch-overview #chartLegendToggle{transform:scale(.85);transform-origin:left top}
 .chart-touch-overview #chartTopbar{gap:3px;padding-inline:4px}
 .chart-touch-overview #chartIdentityControls{flex:1 1 auto;min-width:0;gap:3px!important}
 .chart-touch-overview #chartSymbolLabel{display:block;min-width:0;max-width:none;padding-inline:1px;font-size:10px}
