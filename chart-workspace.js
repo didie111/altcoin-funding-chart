@@ -191,7 +191,8 @@
     const label=doc.createElement('span');label.textContent=count===1?'1화면':count+'분할';item.append(icon,label);
     item.onclick=()=>{closeLayoutMenu();setLayout(count);};menu.append(item);
    }
-   doc.body.append(menu);const box=toggle.getBoundingClientRect?.();if(box&&win.innerWidth>700){menu.style.top=Math.round(box.bottom+4)+'px';menu.style.right=Math.max(6,Math.round(win.innerWidth-box.right))+'px';}layoutMenu=menu;toggle.setAttribute('aria-expanded','true');
+   // 전체화면 중에는 전체화면 요소 밖(body)에 붙인 메뉴가 화면에 보이지 않으므로 작업 영역 안에 붙입니다.
+   const fullscreenHost=doc.fullscreenElement||(api.workspace.classList?.contains('chart-fullscreen-fallback')?api.workspace:null);(fullscreenHost||doc.body).append(menu);const box=toggle.getBoundingClientRect?.();if(box&&win.innerWidth>700){menu.style.top=Math.round(box.bottom+4)+'px';menu.style.right=Math.max(6,Math.round(win.innerWidth-box.right))+'px';}layoutMenu=menu;toggle.setAttribute('aria-expanded','true');
   }
   // 24시간 변동률: 기준 페이지가 거래소별 시세 목록(코인 검색과 같은 자료, 30초 캐시)을 한 번만 받아 각 칸의 코인 값을 넘겨 줍니다.
   function cellMarkets(){const list=[{index:0,market:current()}];if(mode>1)for(const frame of frames){const index=Number(frame.dataset.chartCell);if(markets[index])list.push({index,market:markets[index],frame});}return list;}
