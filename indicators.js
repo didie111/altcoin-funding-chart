@@ -782,6 +782,10 @@ class StudyPanelManager {
 
     this.headers = new Map();
     this.scaleControls = new Map();
+    // 터치 화면: 지표 이름을 두 번 탭하면 위/아래/최대화와 A/L 버튼을 고정해서 보여 주고, 다시 한 번 탭하면 숨깁니다.
+    this.toolsOpen = null;
+    this.titleTap = {id: null, time: 0};
+    this.titlePointer = 'mouse';
     this.buildAddMenu();
     this.bindSettings();
     this.applyOrder();
@@ -919,7 +923,7 @@ class StudyPanelManager {
           priceFormat: {
             type: 'custom',
             minMove: .000001,
-            formatter: v => v.toFixed(6) + '%'
+            formatter: v => ChartData.fundingPercent(v, globalThis.compactAxisLabels ? 4 : 6)
           },
           lastValueVisible: false
         },
@@ -945,7 +949,7 @@ class StudyPanelManager {
           priceFormat: {
             type: 'custom',
             minMove: 1,
-            formatter: v => Number(v.toFixed(2)) + '시간'
+            formatter: v => globalThis.compactAxisLabels ? Number(v.toFixed(1)) + 'h' : Number(v.toFixed(2)) + '시간'
           },
           lastValueVisible: false,
           priceLineVisible: false
@@ -1075,6 +1079,7 @@ class StudyPanelManager {
     if (!p?.active || id === 'price') {
       return;
     }
+    if (this.toolsOpen === id) this.toolsOpen = null;
 
     this.restoreMaximized();
 
@@ -1515,7 +1520,17 @@ class StudyPanelManager {
     title.type = 'button';
     title.textContent = p.title;
     title.title = p.id === 'rsi' ? 'RSI 설정' : p.id === 'funding' ? '막대: 해당 봉 안의 확정 정산율 중 최저값 · 노란선: 조회한 현재 미정산율 · 더블클릭: 패널 설정' : p.id === 'cycle' ? '과거 봉: 거래소가 제공한 정산 주기가 있으면 우선하고, 없으면 연속 정산 기록의 간격을 관측합니다. 확인되지 않은 단발 간격은 표시하지 않습니다. 최신 미정산 구간은 공식 현재 주기를 우선합니다. 기록 누락 시 확인 불가입니다.' : '패널 설정';
-    title.ondblclick = () => this.openSettings(p.id);
+    title.addEventListener('pointerdown', e => {
+      this.titlePointer = e.pointerType || 'mouse';
+    });
+    title.onclick = () => {
+      if (this.titlePointer === 'touch' || this.titlePointer === 'pen') this.titleTapped(p.id);
+    };
+    // 마우스 더블클릭은 기존처럼 설정을 엽니다. 터치의 두 번 탭은 버튼 표시에만 씁니다.
+    title.ondblclick = () => {
+      if (this.titlePointer === 'touch' || this.titlePointer === 'pen') return;
+      this.openSettings(p.id);
+    };
     left.append(title);
 
     const values = document.createElement('span');
@@ -1599,6 +1614,26 @@ class StudyPanelManager {
     return header;
   }
 
+  titleTapped(id, now = Date.now()) {
+    if (this.toolsOpen === id) {
+      this.setToolsOpen(null);
+    } else if (this.titleTap.id === id && now - this.titleTap.time <= 450) {
+      this.setToolsOpen(id);
+    } else {
+      this.titleTap = {id, time: now};
+      return;
+    }
+    this.titleTap = {id: null, time: 0};
+  }
+
+  setToolsOpen(id) {
+    this.toolsOpen = id;
+    for (const h of this.headers.values()) h.__posSig = null;
+    for (const c of this.scaleControls.values()) c.__posSig = null;
+    this.position();
+    schedule();
+  }
+
   toggleScale(id, action) {
     const p = this.panels.get(id);
     const series = this.primary(p);
@@ -1668,8 +1703,9 @@ class StudyPanelManager {
       const log = options.mode === LC.PriceScaleMode.Logarithmic;
       const hidden = !this.isVisible(p) || item.height < 28;
       const hover = hoveredPriceAxisPaneIndex === item.index;
+      const open = this.toolsOpen === p.id;
       const top = Math.max(item.top + 2, item.bottom - 28) + 'px';
-      const sig = [left, top, hidden, hover, auto, log].join('|');
+      const sig = [left, top, hidden, hover, auto, log, open].join('|');
       if (controls.__posSig === sig) continue;
 
       controls.__posSig = sig;
@@ -1677,6 +1713,7 @@ class StudyPanelManager {
       controls.style.left = left;
       controls.style.top = top;
       controls.classList.toggle('axis-hover', hover);
+      controls.classList.toggle('tools-open', open);
       for (const [action, pressed] of [['auto', auto], ['log', log]]) {
         const button = controls.querySelector('[data-panel-scale="' + action + '"]');
         button.classList.toggle('active', pressed);
@@ -1753,7 +1790,8 @@ class StudyPanelManager {
       const downDisabled = !this.maximized && index === layout.length - 1;
 
       // 화면에 영향을 주는 값이 하나도 안 바뀌었으면 DOM을 건드리지 않음 (줌/스크롤 중 매 프레임 스타일 재계산 방지)
-      const sig = [top, width, hoveredPaneIndex === item.index, isMax, isPriceCollapsed, studyHidden, upDisabled, downDisabled].join('|');
+      const toolsOpen = this.toolsOpen === p.id;
+      const sig = [top, width, hoveredPaneIndex === item.index, isMax, isPriceCollapsed, studyHidden, upDisabled, downDisabled, toolsOpen].join('|');
 
       if (h.__posSig === sig && !h.hidden) {
         continue;
@@ -1763,6 +1801,7 @@ class StudyPanelManager {
       h.hidden = false;
       h.classList.toggle('pane-hover', hoveredPaneIndex === item.index);
       h.classList.toggle('pane-maximized', isMax);
+      h.classList.toggle('pane-tools-open', toolsOpen);
       h.classList.toggle('price-collapsed', isPriceCollapsed);
       h.querySelector('[data-panel-action="hide"]').title =
         isPriceCollapsed ? '메인 차트 보이기' : '지표 숨기기 / 보이기';

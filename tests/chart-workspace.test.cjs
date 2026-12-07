@@ -221,22 +221,22 @@ test('top input bulk paste and Enter open exact symbols in the active cell witho
 
 test('mobile overview, workspace fullscreen, and single-chart focus have independent layout state',t=>{
  const phone=workspaceHarness({touch:true}),desktop=workspaceHarness();t.after(()=>{phone.controller.setLayout(1);desktop.controller.setLayout(1);});
- assert.deepEqual(phone.calls.touch.at(-1),{pageScroll:true,overview:false});
+ assert.deepEqual(phone.calls.touch.at(-1),{pageScroll:true,overview:false,touch:true});
  phone.controller.setLayout(4);desktop.controller.setLayout(4);
- assert.deepEqual(phone.calls.touch.at(-1),{pageScroll:true,overview:true});
- assert.deepEqual(desktop.calls.touch.at(-1),{pageScroll:false,overview:false});
+ assert.deepEqual(phone.calls.touch.at(-1),{pageScroll:true,overview:true,touch:true});
+ assert.deepEqual(desktop.calls.touch.at(-1),{pageScroll:false,overview:false,touch:false});
  phone.controller.syncWorkspaceFullscreen(true);
- assert.deepEqual(phone.calls.touch.at(-1),{pageScroll:false,overview:true});
+ assert.deepEqual(phone.calls.touch.at(-1),{pageScroll:false,overview:true,touch:true});
  const frame=phone.frames()[1];phone.message(frame.contentWindow,{type:'maximize'});
- assert.deepEqual(phone.calls.touch.at(-1),{pageScroll:false,overview:false});
+ assert.deepEqual(phone.calls.touch.at(-1),{pageScroll:false,overview:false,touch:true});
  phone.controller.syncWorkspaceFullscreen(false);
- assert.deepEqual(phone.calls.touch.at(-1),{pageScroll:true,overview:false});
+ assert.deepEqual(phone.calls.touch.at(-1),{pageScroll:true,overview:false,touch:true});
  phone.controller.restoreMaximized();
- assert.deepEqual(phone.calls.touch.at(-1),{pageScroll:true,overview:true});
+ assert.deepEqual(phone.calls.touch.at(-1),{pageScroll:true,overview:true,touch:true});
  const child=workspaceHarness({embedded:true,touch:true});
- assert.deepEqual(child.calls.touch.at(-1),{pageScroll:true,overview:true});
+ assert.deepEqual(child.calls.touch.at(-1),{pageScroll:true,overview:true,touch:true});
  child.message(child.parent,{type:'layout-state',maximized:2,fullscreen:false});
- assert.deepEqual(child.calls.touch.at(-1),{pageScroll:true,overview:false});
+ assert.deepEqual(child.calls.touch.at(-1),{pageScroll:true,overview:false,touch:true});
 });
 
 test('one favorite toolbar follows the active chart and child changes go through the workspace',t=>{

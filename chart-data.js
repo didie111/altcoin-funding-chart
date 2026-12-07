@@ -60,6 +60,27 @@ const ChartData = (() => {
     const observed=previous?.observedHours??(!previous?.current?previous?.hours:null);
     return {hours:observed>0?Math.min(observed,period.hours):period.hours,observedHours:observed??null,current:true,source:period.source,mixed:previous?.mixed===true};
   }
-  return {mergeHistory,mergeLive,historyRequests,countdown,currentCycle,withCurrentCycle};
+  // 거래소가 준 가격 자릿수(호가 단위)만큼만 소수점을 표시합니다. 0.17119 → 5자리, 1.234 → 3자리.
+  // 부동소수 오차(0.1+0.2)는 8자리에서 반올림한 뒤 끝의 0을 지워 셉니다. 최소 2자리, 최대 8자리.
+  function pricePrecision(bars,limit=500){
+    let digits=2;const start=Math.max(0,(bars?.length||0)-limit);
+    for(let i=start;i<(bars?.length||0);i++){const b=bars[i];
+      for(const v of [b.open,b.high,b.low,b.close]){
+        if(!Number.isFinite(v))continue;const text=Math.abs(v).toFixed(8).replace(/0+$/,''),dot=text.indexOf('.');
+        const d=dot<0?0:text.length-dot-1;if(d>digits)digits=d;if(digits>=8)return 8;
+      }
+    }
+    return digits;
+  }
+  // 펀딩비(%)는 끝자리 0을 지우되 소수 4자리는 유지합니다. 0.008900% → 0.0089%, -0.012345% 그대로.
+  // 휴대폰 가격축은 digits=4로 불러 축 폭을 줄입니다(-0.012345% → -0.0123, % 생략).
+  function fundingPercent(v,digits=6){
+    if(!Number.isFinite(v))return '';
+    let text=v.toFixed(Math.max(4,Math.min(6,digits)));const dot=text.indexOf('.');
+    while(text.length>dot+5&&text.endsWith('0'))text=text.slice(0,-1);
+    // 휴대폰(digits=4)은 패널 이름 '펀딩비 (%)'에 단위가 있어 축 글자에서 %를 뺍니다.
+    return (text==='-0.0000'?'0.0000':text)+(digits<6?'':'%');
+  }
+  return {mergeHistory,mergeLive,historyRequests,countdown,currentCycle,withCurrentCycle,pricePrecision,fundingPercent};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=ChartData;

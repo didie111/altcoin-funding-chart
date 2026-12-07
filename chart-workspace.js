@@ -83,7 +83,7 @@
    doc.documentElement.classList.toggle('chart-touch-overview',overview);
    doc.documentElement.classList.toggle('chart-mobile-page',pageScroll&&!embedded);
    syncMobileViewport();
-   api?.touchLayout?.({pageScroll,overview});
+   api?.touchLayout?.({pageScroll,overview,touch});
   }
   refreshPresentation();
   const explicit=params.has('symbol')||params.has('ex')||params.has('int'),initial=embedded||explicit?market(Object.fromEntries(['ex','symbol','int'].map(k=>[k,params.get(k)]))):markets[0];

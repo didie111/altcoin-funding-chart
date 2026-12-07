@@ -104,3 +104,30 @@ body.chart-layout-four #chart-container>:not(#chartWorkspace){display:none!impor
 .symbol-picker-footer button{font-size:10px;white-space:nowrap;padding:5px;background:#2563eb;color:white}
 @media(max-width:1100px){.chart-quad .chart-market-exchange{display:none}}
 @media(max-width:550px){.chart-market-exchange{display:none}.symbol-picker{width:calc(100vw - 12px)}.symbol-picker-controls{padding:0 10px 8px}.symbol-picker-columns{padding-right:10px}.symbol-picker-row{padding:0 6px}.symbol-picker-select{font-size:10px}.symbol-picker-name strong{font-size:10px}.chart-quad #drawingToolbar{width:32px}.chart-quad #drawingHistoryControls button:not(#chartLayoutToggle):not(#chartCellDate):not(.chart-workspace-control){display:none}.chart-quad #chartSymbolLabel{font-size:10px;max-width:95px}.chart-quad #chartCellDate{display:none}}
+
+/* 2026-12-07 모바일: 지표 이름 두 번 탭 → 위/아래/최대화·A/L 버튼 고정 표시, 한 번 더 탭 → 숨김 */
+.chart-touch-device .pane-header.pane-hover:not(.pane-tools-open):not(.pane-maximized) .pane-move-tools{opacity:0;visibility:hidden}
+.pane-header.pane-tools-open .pane-move-tools{opacity:1;visibility:visible}
+.pane-header.pane-tools-open .panel-title{color:#e9d5ff;background:#4c1d95;border-radius:4px}
+.chart-touch-device .pane-scale-controls:not(.tools-open){opacity:0;pointer-events:none}
+.chart-touch-device .pane-scale-controls.tools-open{opacity:1;pointer-events:auto}
+.chart-touch-device .pane-move-tools{gap:4px;margin-left:4px}
+.chart-touch-device .pane-move-tools button{width:30px;height:28px;background:#1e293bf2;border-color:#64748b}
+.chart-touch-device .panel-title{padding:3px 5px}
+
+/* 2026-12-07 모바일 상단 막대: 1줄 = 거래소·코인 / 타임프레임 / 정산 주기, 2줄 = 도구 버튼 */
+@media (max-width:700px){
+ .chart-touch-device:not(.chart-touch-overview) #chartTopbar{flex-wrap:wrap;height:auto;min-height:0;column-gap:6px;row-gap:3px;padding:5px 6px 3px;align-items:center}
+ .chart-touch-device:not(.chart-touch-overview) #chartTopbar #chartIdentityControls{flex:0 1 auto;min-width:0;height:32px;gap:6px!important}
+ .chart-touch-device:not(.chart-touch-overview) .chart-identity-separator{display:none}
+ .chart-touch-device:not(.chart-touch-overview) .chart-market-exchange{display:inline;font-size:10px;color:#93a8c5;font-weight:700;margin-right:-2px}
+ .chart-touch-device:not(.chart-touch-overview) #chartSymbolLabel{max-width:46vw;font-size:15px;font-weight:800;letter-spacing:.2px;color:#f8fafc;padding:4px 8px;background:#1e293b;border:1px solid #334155;border-radius:7px;height:32px}
+ .chart-touch-device:not(.chart-touch-overview) #intervalSelect{max-width:96px;field-sizing:content;height:32px;padding:0 6px;font-size:14px;font-weight:800;color:#f8fafc;background:#1e293b;border:1px solid #334155;border-radius:7px}
+ .chart-touch-device:not(.chart-touch-overview) #cycle-badge{flex:0 0 auto;max-width:none;height:28px;display:inline-flex;align-items:center;padding:0 9px;border-radius:7px;font-size:0;line-height:1;border:1px solid #ffffff55;cursor:pointer}
+ .chart-touch-device:not(.chart-touch-overview) #cycle-badge.fast{border:2px solid #fff}
+ .chart-touch-device:not(.chart-touch-overview) #cycle-badge::after{content:attr(data-short);font-size:13px;font-weight:800;color:#111827;white-space:nowrap}
+ .chart-touch-device:not(.chart-touch-overview) #cycle-badge.expanded{position:absolute;left:6px;right:6px;top:41px;z-index:40;height:auto;padding:8px 10px;font-size:12px;line-height:1.45;white-space:normal;box-shadow:0 6px 16px #000a}
+ .chart-touch-device:not(.chart-touch-overview) #cycle-badge.expanded::after{content:none}
+ .chart-touch-device:not(.chart-touch-overview) #drawingHistoryControls{flex:1 0 100%;display:flex;justify-content:space-between;gap:2px;border-top:1px solid #263244;padding-top:3px}
+ .chart-touch-device:not(.chart-touch-overview) #drawingHistoryControls button{height:30px}
+}
