@@ -167,28 +167,40 @@ body:not(.chart-layout-four) #chartSymbolLabel{max-width:230px}
 #chartGrid.four[data-count="8"]:not(.cell-maximized){grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
 #chartGrid.four[data-count="9"]:not(.cell-maximized){grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
 #chartGrid.four[data-count="10"]:not(.cell-maximized){grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
-/* 휴대폰: 2·3분할은 세로 한 줄, 4분할 이상은 두 줄(홀수면 마지막 칸이 가로 전체) · 한 칸 약 300px */
-.chart-mobile-page #chartGrid.four[data-count="2"]:not(.cell-maximized){grid-template-columns:repeat(1,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));flex-basis:600px}
-.chart-mobile-page #chartGrid.four[data-count="2"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
-.chart-mobile-page #chartGrid.four[data-count="3"]:not(.cell-maximized){grid-template-columns:repeat(1,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));flex-basis:900px}
-.chart-mobile-page #chartGrid.four[data-count="3"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
-.chart-mobile-page #chartGrid.four[data-count="4"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));flex-basis:600px}
-.chart-mobile-page #chartGrid.four[data-count="4"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
-.chart-mobile-page #chartGrid.four[data-count="5"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));flex-basis:900px}
-.chart-mobile-page #chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
-.chart-mobile-page #chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell:nth-last-child(1 of .chart-cell){grid-column:span 2!important}
-.chart-mobile-page #chartGrid.four[data-count="6"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));flex-basis:900px}
-.chart-mobile-page #chartGrid.four[data-count="6"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
-.chart-mobile-page #chartGrid.four[data-count="7"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));flex-basis:1200px}
-.chart-mobile-page #chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
-.chart-mobile-page #chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-last-child(1 of .chart-cell){grid-column:span 2!important}
-.chart-mobile-page #chartGrid.four[data-count="8"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));flex-basis:1200px}
-.chart-mobile-page #chartGrid.four[data-count="8"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
-.chart-mobile-page #chartGrid.four[data-count="9"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));flex-basis:1500px}
-.chart-mobile-page #chartGrid.four[data-count="9"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
-.chart-mobile-page #chartGrid.four[data-count="9"]:not(.cell-maximized)>.chart-cell:nth-last-child(1 of .chart-cell){grid-column:span 2!important}
-.chart-mobile-page #chartGrid.four[data-count="10"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));flex-basis:1500px}
-.chart-mobile-page #chartGrid.four[data-count="10"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+/* 휴대폰 세로 화면(폭 700px 이하, 일반 화면·전체화면 모두): 2·3분할은 세로 한 줄, 4분할 이상은 두 줄(홀수면 마지막 칸이 가로 전체) */
+@media (max-width:700px){
+ .chart-touch-device #chartGrid.four[data-count="2"]:not(.cell-maximized){grid-template-columns:repeat(1,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="2"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+ .chart-touch-device #chartGrid.four[data-count="3"]:not(.cell-maximized){grid-template-columns:repeat(1,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="3"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+ .chart-touch-device #chartGrid.four[data-count="4"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="4"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+ .chart-touch-device #chartGrid.four[data-count="5"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+ .chart-touch-device #chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell:nth-last-child(1 of .chart-cell){grid-column:span 2!important}
+ .chart-touch-device #chartGrid.four[data-count="6"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="6"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+ .chart-touch-device #chartGrid.four[data-count="7"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+ .chart-touch-device #chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-last-child(1 of .chart-cell){grid-column:span 2!important}
+ .chart-touch-device #chartGrid.four[data-count="8"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="8"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+ .chart-touch-device #chartGrid.four[data-count="9"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="9"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+ .chart-touch-device #chartGrid.four[data-count="9"]:not(.cell-maximized)>.chart-cell:nth-last-child(1 of .chart-cell){grid-column:span 2!important}
+ .chart-touch-device #chartGrid.four[data-count="10"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="10"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+}
+/* 휴대폰 일반 화면은 칸마다 약 300px 높이로 아래로 길어지고(페이지 스크롤), 전체화면은 화면 안에 모두 맞춥니다 */
+.chart-mobile-page #chartGrid.four[data-count="2"]:not(.cell-maximized){flex-basis:calc(2 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+.chart-mobile-page #chartGrid.four[data-count="3"]:not(.cell-maximized){flex-basis:calc(3 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+.chart-mobile-page #chartGrid.four[data-count="4"]:not(.cell-maximized){flex-basis:calc(2 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+.chart-mobile-page #chartGrid.four[data-count="5"]:not(.cell-maximized){flex-basis:calc(3 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+.chart-mobile-page #chartGrid.four[data-count="6"]:not(.cell-maximized){flex-basis:calc(3 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+.chart-mobile-page #chartGrid.four[data-count="7"]:not(.cell-maximized){flex-basis:calc(4 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+.chart-mobile-page #chartGrid.four[data-count="8"]:not(.cell-maximized){flex-basis:calc(4 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+.chart-mobile-page #chartGrid.four[data-count="9"]:not(.cell-maximized){flex-basis:calc(5 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+.chart-mobile-page #chartGrid.four[data-count="10"]:not(.cell-maximized){flex-basis:calc(5 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
 /* 분할 선택 메뉴 */
 #chartTopbar{position:relative}
 .chart-layout-menu{position:fixed;right:6px;top:60px;z-index:1000;display:grid;grid-template-columns:repeat(5,64px);gap:6px;padding:10px;background:#0f172a;border:1px solid #334155;border-radius:10px;box-shadow:0 10px 28px #000c}
@@ -247,3 +259,9 @@ body:not(.chart-layout-four) #chartSymbolLabel{max-width:230px}
  .chart-touch-device:not(.chart-touch-overview) #intervalSelect{font-size:13px;padding:0 4px}
  .chart-touch-device:not(.chart-touch-overview) #chartSymbolLabel{font-size:14px}
 }
+/* 휴대폰 분할 칸: 좁은 칸(260px 미만)은 왼쪽 그리기 도구 막대를 숨겨 차트를 넓게 씁니다.
+   그리기는 떠 있는 즐겨찾기 막대로 하거나, 칸의 ⤢(최대화)를 누르면 전체 도구가 다시 보입니다. */
+@container (max-width:260px){.chart-touch-overview #drawingToolbar{display:none!important}}
+/* 분할 버튼: 좁은 칸에서는 "⊞3▾"처럼 짧게 */
+.chart-touch-overview #chartLayoutToggle{font-size:0!important;padding:3px 6px!important;width:auto!important}
+.chart-touch-overview #chartLayoutToggle::before{content:attr(data-short);font-size:11px;font-weight:800;color:#cbd5e1}

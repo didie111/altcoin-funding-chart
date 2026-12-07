@@ -162,7 +162,7 @@
    if(embedded||!api)return;next=layoutCount(Number(next));if(mode===next)return;if(maximized>=0)setMaximized(-1);const previous=mode;mode=next;const multi=mode>1;
    doc.body.classList.toggle('chart-layout-four',multi);api.workspace.classList.toggle('chart-quad',multi);grid.classList.toggle('four',multi);grid.dataset.count=String(mode);
    api.favoritesHost?.(multi?grid:null);refreshPresentation();
-   toggle.setAttribute('aria-pressed',String(multi));toggle.title=multi?mode+'분할 화면 · 분할 수 바꾸기':'화면 분할 (2~10분할)';toggle.setAttribute('aria-label',toggle.title);toggle.textContent=layoutLabel(mode);
+   toggle.setAttribute('aria-pressed',String(multi));toggle.title=multi?mode+'분할 화면 · 분할 수 바꾸기':'화면 분할 (2~10분할)';toggle.setAttribute('aria-label',toggle.title);toggle.textContent=layoutLabel(mode);toggle.dataset.short='⊞'+(mode>1?mode:'')+'▾';
    for(const timer of startup)clearTimeout(timer);startup=[];
    for(const frame of frames.filter(f=>Number(f.dataset.chartCell)>=mode)){frame.contentWindow.postMessage({channel,type:'dispose'},win.location.origin);frame.remove();const index=Number(frame.dataset.chartCell);signalViews[index]=null;signalRevisions[index]=null;drawingTools[index]=undefined;cellThresholds[index]=undefined;}
    frames=frames.filter(f=>Number(f.dataset.chartCell)<mode);
@@ -245,7 +245,7 @@
     $('symbolInput').addEventListener('paste',event=>bulkInput(event,event.clipboardData?.getData('text')||''));
     $('symbolInput').addEventListener('keydown',event=>{if(event.key==='Enter')bulkInput(event,$('symbolInput').value);},{capture:true});
     $('searchBtn')?.addEventListener('click',event=>bulkInput(event,$('symbolInput').value),{capture:true});
-    toggle=doc.createElement('button');toggle.id='chartLayoutToggle';toggle.type='button';toggle.className='chart-layout-toggle';toggle.textContent=layoutLabel(1);toggle.setAttribute('aria-label','화면 분할 (2~10분할)');toggle.title='화면 분할 (2~10분할)';toggle.setAttribute('aria-pressed','false');toggle.setAttribute('aria-haspopup','menu');toggle.onclick=openLayoutMenu;$('drawingHistoryControls').append(toggle);
+    toggle=doc.createElement('button');toggle.id='chartLayoutToggle';toggle.type='button';toggle.className='chart-layout-toggle';toggle.textContent=layoutLabel(1);toggle.dataset.short='⊞▾';toggle.setAttribute('aria-label','화면 분할 (2~10분할)');toggle.title='화면 분할 (2~10분할)';toggle.setAttribute('aria-pressed','false');toggle.setAttribute('aria-haspopup','menu');toggle.onclick=openLayoutMenu;$('drawingHistoryControls').append(toggle);
     win.addEventListener('pointerdown',event=>{if(layoutMenu&&!event.target?.closest?.('.chart-layout-menu,#chartLayoutToggle'))closeLayoutMenu();},{capture:true});
     win.addEventListener('keydown',event=>{if(event.key==='Escape'&&layoutMenu)closeLayoutMenu();});
     win.addEventListener('message',event=>{
