@@ -157,7 +157,7 @@
   function setBacktest(value,index=active){if(embedded)return;if(mode===1||index===0){api.backtest?.(value);return;}const frame=frames.find(f=>Number(f.dataset.chartCell)===index);if(frame)deliver(frame,{type:'backtest-result',value});}
   function selectActive(value,navigation){if(!hasRemoteTarget())return false;choose(value,active,navigation);return true;}
   function runOnActive(action){if(!hasRemoteTarget()||!actions.has(action))return false;const frame=frames.find(f=>Number(f.dataset.chartCell)===active);if(!frame)return false;deliver(frame,{type:'action',action});return true;}
-  function layoutLabel(count){return count>1?'⊞ '+count+'분할':'⊞ 분할';}
+  function layoutLabel(count){return (count>1?'⊞ '+count+'분할':'⊞ 분할')+' ▾';}
   function setLayout(next,{restore=false}={}){
    if(embedded||!api)return;next=layoutCount(Number(next));if(mode===next)return;if(maximized>=0)setMaximized(-1);const previous=mode;mode=next;const multi=mode>1;
    doc.body.classList.toggle('chart-layout-four',multi);api.workspace.classList.toggle('chart-quad',multi);grid.classList.toggle('four',multi);grid.dataset.count=String(mode);

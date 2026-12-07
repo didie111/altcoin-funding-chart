@@ -93,7 +93,8 @@ test('touch double tap never opens settings, mouse double click still does, and 
   const css = read('chart-workspace.css');
   assert.match(css, /\.chart-touch-device \.pane-header\.pane-hover:not\(\.pane-tools-open\):not\(\.pane-maximized\) \.pane-move-tools\{opacity:0;visibility:hidden\}/);
   assert.match(css, /\.pane-header\.pane-tools-open \.pane-move-tools\{opacity:1;visibility:visible\}/);
-  assert.match(css, /\.chart-touch-device \.pane-scale-controls:not\(\.tools-open\)\{opacity:0;pointer-events:none\}/);
+  assert.doesNotMatch(css, /pane-scale-controls:not\(\.tools-open\)/, 'A/L buttons stay visible on touch screens');
+  assert.match(read('index.html'), /@media\(hover:none\),\(pointer:coarse\)\{\.pane-scale-controls\{opacity:1;pointer-events:auto\}\}/);
 });
 
 test('the funding cycle badge keeps its full text and adds a short phone label', () => {
@@ -145,7 +146,7 @@ test('layouts from 1 to 10 cells are saved and the grid carries the cell count',
   h.controller.setLayout(7);
   assert.equal(h.frames().length, 6);
   assert.equal(h.ids.get('chartGrid').dataset.count, '7');
-  assert.equal(h.ids.get('chartLayoutToggle').textContent, '⊞ 7분할');
+  assert.equal(h.ids.get('chartLayoutToggle').textContent, '⊞ 7분할 ▾');
   assert.equal(JSON.parse(h.storage.get('funding-chart-layout-v1')).layout, 7);
   h.controller.setLayout(3);
   assert.deepEqual(h.frames().map(f => f.dataset.chartCell), ['1', '2']);

@@ -783,7 +783,7 @@ class StudyPanelManager {
 
     this.headers = new Map();
     this.scaleControls = new Map();
-    // 터치 화면: 지표 이름을 두 번 탭하면 위/아래/최대화와 A/L 버튼을 고정해서 보여 주고, 다시 한 번 탭하면 숨깁니다.
+    // 터치 화면: 지표 이름을 두 번 탭하면 위/아래/최대화 버튼을 고정해서 보여 주고, 다시 한 번 탭하면 숨깁니다. (A/L 버튼은 항상 보임)
     this.toolsOpen = null;
     this.titleTap = {id: null, time: 0};
     this.titlePointer = 'mouse';

@@ -109,8 +109,7 @@ body.chart-layout-four #chart-container>:not(#chartWorkspace){display:none!impor
 .chart-touch-device .pane-header.pane-hover:not(.pane-tools-open):not(.pane-maximized) .pane-move-tools{opacity:0;visibility:hidden}
 .pane-header.pane-tools-open .pane-move-tools{opacity:1;visibility:visible}
 .pane-header.pane-tools-open .panel-title{color:#e9d5ff;background:#4c1d95;border-radius:4px}
-.chart-touch-device .pane-scale-controls:not(.tools-open){opacity:0;pointer-events:none}
-.chart-touch-device .pane-scale-controls.tools-open{opacity:1;pointer-events:auto}
+/* A/L(자동 정렬·로그) 버튼은 터치 화면에서도 항상 보입니다(기존과 같음). */
 .chart-touch-device .pane-move-tools{gap:4px;margin-left:4px}
 .chart-touch-device .pane-move-tools button{width:30px;height:28px;background:#1e293bf2;border-color:#64748b}
 .chart-touch-device .panel-title{padding:3px 5px}
