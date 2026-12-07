@@ -786,6 +786,8 @@ class StudyPanelManager {
     // 터치 화면: 지표 이름을 두 번 탭하면 위/아래/최대화 버튼을 고정해서 보여 주고, 다시 한 번 탭하면 숨깁니다. (A/L 버튼은 항상 보임)
     this.toolsOpen = null;
     this.titleTap = {id: null, time: 0};
+    // 지표 변경 기록(실행 취소/다시 실행). 지표 추가·삭제·이동·숨기기·RSI 설정이 대상입니다.
+    this.history = {past: [], future: [], last: null, restoring: false};
     this.titlePointer = 'mouse';
     // 분할 칸은 처음 열 때 자기 지표 저장값을 만들어 둡니다(이후 기준 차트 변경을 따라가지 않음).
     try {
@@ -796,6 +798,7 @@ class StudyPanelManager {
     this.applyOrder();
     this.applyVisibility();
     this.refresh();
+    this.history.last = this.historySnapshot();
 
     document.addEventListener('pointerdown', e => {
       if (!e.target.closest?.('[data-panel-ui],#btnIndicators')) {
@@ -1934,7 +1937,73 @@ class StudyPanelManager {
     }
   }
 
+  historySnapshot() {
+    const panels = {};
+    for (const p of this.panels.values()) panels[p.id] = {active: Boolean(p.active), hidden: Boolean(p.hidden)};
+    return JSON.stringify({order: this.order.filter(id => this.panels.get(id)?.active), panels, rsi: this.settings});
+  }
+
+  recordHistory() {
+    const snap = this.historySnapshot(), h = this.history;
+    if (h.last !== null && snap !== h.last && !h.restoring) {
+      h.past.push({before: h.last, after: snap, at: globalThis.DrawingEngine?.stamp?.() ?? Date.now()});
+      if (h.past.length > 100) h.past.shift();
+      h.future = [];
+      if (typeof chartDrawings !== 'undefined') chartDrawings?.refreshUI?.();
+    }
+    h.last = snap;
+  }
+
+  canUndo() { return this.history.past.length > 0; }
+  canRedo() { return this.history.future.length > 0; }
+  lastAt() { return this.history.past.at(-1)?.at || 0; }
+  lastUndoneAt() { return this.history.future.at(-1)?.undoneAt || 0; }
+  undo() { const a = this.history.past.pop(); if (!a) return false; a.undoneAt = globalThis.DrawingEngine?.stamp?.() ?? Date.now(); this.history.future.push(a); this.restoreSnapshot(a.before); return true; }
+  redo() { const a = this.history.future.pop(); if (!a) return false; this.history.past.push(a); this.restoreSnapshot(a.after); return true; }
+
+  restoreSnapshot(json) {
+    let state;
+    try { state = JSON.parse(json); } catch { return; }
+    const h = this.history;
+    h.restoring = true;
+    try {
+      this.restoreMaximized();
+      for (const [id, want] of Object.entries(state.panels || {})) {
+        const p = this.panels.get(id);
+        if (!p || id === 'price') continue;
+        if (want.active && !p.active) this.add(id);
+        else if (!want.active && p.active) this.remove(id);
+      }
+      for (const [id, want] of Object.entries(state.panels || {})) {
+        const p = this.panels.get(id);
+        if (p?.active && Boolean(p.hidden) !== Boolean(want.hidden)) this.toggleHidden(id);
+      }
+      if (state.rsi && JSON.stringify(state.rsi) !== JSON.stringify(this.settings)) {
+        this.settings = RsiEngine.normalize(state.rsi);
+        const p = this.panels.get('rsi');
+        if (p?.active) {
+          p.members[0].applyOptions({color: this.settings.rsiColor, lineWidth: this.settings.lineWidth});
+          p.members[1].applyOptions({color: this.settings.maColor});
+          this.render(all.slice(windowStart, windowEnd));
+        }
+        this.applyReferenceLines();
+        this.applyVisibility();
+      }
+      if (Array.isArray(state.order)) {
+        this.order = [...new Set([...state.order.filter(id => this.panels.get(id)?.active), ...this.order.filter(id => this.panels.get(id)?.active)])];
+        this.applyOrder();
+      }
+      this.refresh();
+      this.save();
+    } finally {
+      h.restoring = false;
+      h.last = this.historySnapshot();
+    }
+    schedule();
+  }
+
   save() {
+    this.recordHistory();
     const panels = {};
 
     for (const p of this.panels.values()) {

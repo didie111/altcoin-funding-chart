@@ -203,3 +203,34 @@ test('touch drawing: drag moves the aim, taps place points, and the second tap f
   assert.equal(finished.length, 1);
   assert.deepEqual(finished[0].points, [{time: 100, price: 950}, {time: 299, price: 801}]);
 });
+
+test('undo and redo follow the order of drawing and indicator changes', () => {
+  const Drawings = require('../chart-drawings.js'), E = require('../drawing-engine.js');
+  const store = new E.Store(null); store.switchMarket('BINANCE:POWERUSDT');
+  const studies = {past: [], future: [], undone: [], redone: [],
+    canUndo() { return this.past.length > 0; }, canRedo() { return this.future.length > 0; },
+    lastAt() { return this.past.at(-1)?.at || 0; }, lastUndoneAt() { return this.future.at(-1)?.undoneAt || 0; },
+    undo() { const a = this.past.pop(); a.undoneAt = require('../drawing-engine.js').stamp(); this.future.push(a); this.undone.push(a.name); },
+    redo() { const a = this.future.pop(); this.past.push(a); this.redone.push(a.name); }};
+  const d = Object.create(Drawings.prototype);
+  Object.assign(d, {store, api: {history: () => studies, status() {}, schedule() {}}, cancel() {}, changed() {}, refreshUI() {}});
+  store.add({id: 'a', tool: 'trend', pane: 'price', points: [{time: 1, price: 1}, {time: 2, price: 2}]});
+  studies.past.push({name: 'remove-volume', at: E.stamp()});
+  d.undo();
+  assert.deepEqual(studies.undone, ['remove-volume'], 'the newer indicator change is undone first');
+  assert.equal(store.state.items.length, 1);
+  d.undo();
+  assert.equal(store.state.items.length, 0, 'then the older drawing');
+  d.redo();
+  assert.equal(store.state.items.length, 1, 'redo restores the most recently undone action first');
+  assert.deepEqual(studies.redone, []);
+  d.redo();
+  assert.deepEqual(studies.redone, ['remove-volume']);
+});
+
+test('undo/redo arrows stay visible in split cells and phone overview', () => {
+  const css = read('chart-workspace.css');
+  assert.match(css, /:not\(#drawingUndo\):not\(#drawingRedo\)\{display:none!important\}/);
+  assert.doesNotMatch(css, /#drawingHistoryControls :is\(#drawingUndo,#drawingRedo,#drawingObjectsToggle\)\{display:none/);
+  assert.match(css, /#drawingHistoryControls :is\(#drawingUndo,#drawingRedo\)\{display:flex!important;position:absolute;top:auto;bottom:2px/);
+});

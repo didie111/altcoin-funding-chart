@@ -1,6 +1,8 @@
 (function(root,factory){'use strict';const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.DrawingEngine=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
 const clone=v=>JSON.parse(JSON.stringify(v));
+// 실행 취소 순서용 일련번호: 그리기와 지표 변경 기록이 같은 번호표를 써서 같은 밀리초에도 순서가 섞이지 않습니다.
+let historySeq=0;const stamp=()=>++historySeq;
 const tools=[
  ['cross','크로스','cursor',0],['dot','점','cursor',0],['pointer','화살표 커서','cursor',0],['demo','데모 커서','cursor',0],['eraser','지우개','cursor',0],
  ['trend','추세선','lines',2,'Alt+T'],['ray','레이','lines',2],['extended','연장선','lines',2],['angle','추세 각도','lines',2],['hline','수평선','lines',1,'Alt+H'],['hray','수평 레이','lines',1,'Alt+J'],['vline','수직선','lines',1,'Alt+V'],['crossline','크로스라인','lines',1,'Alt+C'],['parallel','평행 채널','lines',3],['regression','회귀 추세','lines',2],['flatChannel','수평 상단/하단','lines',2],['disjoint','평행하지 않은 채널','lines',4],['pitchfork','피치포크','lines',3],['schiff','쉬프 피치포크','lines',3],
@@ -35,11 +37,11 @@ class Store {
  switchMarket(key){if(this.market===key)return false;if(this.market)this.markets.set(this.market,{state:this.state,saved:this.saved,past:this.past,future:this.future});this.market=key;let entry=this.markets.get(key);if(!entry){const state=this.read()||normalize(null);entry={state,saved:clone(state),past:[],future:[]};}this.state=entry.state;this.saved=entry.saved;this.past=entry.past;this.future=entry.future;this.sync();return true;}
  sync(){const latest=this.read();if(!latest)return false;const next=rebase(this.saved,this.state,latest),changed=JSON.stringify(next)!==JSON.stringify(this.state);this.state=next;this.saved=latest;return changed;}
  persist(){try{const latest=this.read()||this.saved;this.state=rebase(this.saved,this.state,latest);this.storage?.setItem(this.key+':'+this.market,JSON.stringify(this.state));this.saved=clone(this.state);return true;}catch{return false;}}
- commit(next){const state=normalize(next);if(JSON.stringify(state)===JSON.stringify(this.state))return false;this.past.push({before:clone(this.state),after:clone(state)});if(this.past.length>100)this.past.shift();this.future=[];this.state=state;this.persist();return true;}
+ commit(next){const state=normalize(next);if(JSON.stringify(state)===JSON.stringify(this.state))return false;this.past.push({before:clone(this.state),after:clone(state),at:stamp()});if(this.past.length>100)this.past.shift();this.future=[];this.state=state;this.persist();return true;}
  add(item){const next=clone(this.state);next.items.push(item);return this.commit(next);}
  update(id,patch){const next=clone(this.state),i=next.items.findIndex(v=>v.id===id);if(i<0)return false;next.items[i]={...next.items[i],...clone(patch),id};return this.commit(next);}
  remove(id){return this.commit({...this.state,items:this.state.items.filter(v=>v.id!==id)});}
- undo(){if(!this.past.length)return false;this.sync();const action=this.past.pop();this.future.push(action);this.state=rebase(action.after,action.before,this.state);this.persist();return true;}
+ undo(){if(!this.past.length)return false;this.sync();const action=this.past.pop();action.undoneAt=stamp();this.future.push(action);this.state=rebase(action.after,action.before,this.state);this.persist();return true;}
  redo(){if(!this.future.length)return false;this.sync();const action=this.future.pop();this.past.push(action);this.state=rebase(action.before,action.after,this.state);this.persist();return true;}
 }
 function lower(rows,time){let lo=0,hi=rows.length;while(lo<hi){const m=(lo+hi)>>>1;if(rows[m].time<time)lo=m+1;else hi=m;}return lo;}
@@ -52,5 +54,5 @@ function regression(rows){if(rows.length<2)return null;let sx=0,sy=0,sxx=0,sxy=0
 function vwap(rows){let pv=0,vol=0;return rows.map(r=>{const v=Math.max(0,r.volume||0);pv+=(r.high+r.low+r.close)/3*v;vol+=v;return {time:r.time,price:vol?pv/vol:r.close};});}
 function movePoints(points,dt,dp){return points.map(p=>({time:Math.max(0,p.time+dt),price:p.price+dp}));}
 function complete(item){if(item.tool==='long'||item.tool==='short'){const [a,b]=item.points,d=Math.max(Math.abs(b.price-a.price),Math.abs(a.price)*.005,1e-12),direction=item.tool==='long'?1:-1;item.points=[a,{time:b.time,price:a.price+direction*d},{time:b.time,price:a.price-direction*d/2}];}return item;}
-return {tools,catalog,groups,defaultFavorites,Store,normalize,cleanItem,logicalTime,timeLogical,segmentDistance,extendLine,regression,vwap,movePoints,complete,clone};
+return {stamp,tools,catalog,groups,defaultFavorites,Store,normalize,cleanItem,logicalTime,timeLogical,segmentDistance,extendLine,regression,vwap,movePoints,complete,clone};
 });

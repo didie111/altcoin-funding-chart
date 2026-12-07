@@ -1340,7 +1340,7 @@ syncThresholdInputs();
 studyPanels=new StudyPanelManager();buildFundingCards();
 rulerColors.bind({workspace:chartWorkspace,buttonAfter:rulerBtn,onChange:()=>{chartDrawings?.setRulerLocked(rulerColors.isLocked());schedule();},onStatus:status});
 chartDrawings=bindChartDrawings({
- host:rulerHost,workspace:chartWorkspace,chart,rulerColors,rulerButton:rulerBtn,embedded:globalThis.ChartWorkspace?.embedded,
+ host:rulerHost,workspace:chartWorkspace,chart,rulerColors,rulerButton:rulerBtn,embedded:globalThis.ChartWorkspace?.embedded,history:()=>studyPanels,
  drawOnActive:id=>globalThis.ChartWorkspace?.drawOnActive(id),toolChanged:id=>globalThis.ChartWorkspace?.drawingToolChanged(id),
  editFavorite:command=>globalThis.ChartWorkspace?.editFavorite(command),favoritesChanged:()=>globalThis.ChartWorkspace?.favoritesChanged(),
  data:()=>all,market:()=>loadedMarket,windowStart:()=>windowStart,step:()=>duration[loadedMarket?.int]||60,
