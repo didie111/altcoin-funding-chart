@@ -1,5 +1,11 @@
 'use strict';
 const $ = id => document.getElementById(id);
+// 분할 화면의 칸마다 지표·신호 설정·경고값을 따로 저장합니다. 1번 칸은 기존 키, 2번 칸부터 ':cell1'… 접미사. 칸 키가 없으면 기준(1번) 값을 씁니다.
+var chartCellSuffix=(()=>{try{const p=new URLSearchParams(location.search),cell=Number(p.get('cell'));return p.get('chart-embed')==='1'&&Number.isInteger(cell)&&cell>=1&&cell<=9?':cell'+cell:'';}catch{return '';}})();
+function cellRead(base){try{const own=localStorage.getItem(base+chartCellSuffix);return JSON.parse(own??localStorage.getItem(base)??'null');}catch{return null;}}
+function cellWrite(base,value){try{localStorage.setItem(base+chartCellSuffix,JSON.stringify(value));}catch{}}
+const THRESHOLD_KEY='funding-chart-thresholds-v1',SIGNAL_SETTINGS_KEY='funding-chart-signal-settings-v1';
+let thresholdTarget=null;
 globalThis.ChartInfo?.bind(globalThis);
 const LC = LightweightCharts;
 // [최적화] toLocaleString(locale, options)는 호출할 때마다 Intl 포매터를 새로 생성해서 줌/스크롤 시 매 프레임 느립니다.
@@ -44,7 +50,7 @@ function updateCycleBadge(){const current=currentCyclePeriod();
  const changed=cycleTransitions.length?` · 과거 관측 간격 변화 ${cycleTransitions.length}회 (공식 변경 이력 아님)`:'';
  // 휴대폰에서는 상단 막대에 짧은 글자(예: ⚡ 정산 4h)만 보이고, 누르면 전체 설명이 펼쳐집니다.
  const mine=entries.find(e=>e.sel),shortText=(fast?'⚡ ':'')+(mine?'정산 '+mine.hours+'h'+(mine.source==='observed'?' 추정':'')+(min<mine.hours?' · 최단 '+min+'h':''):'최단 '+min+'h');
- if(cycleBadge.dataset)cycleBadge.dataset.short=shortText;
+ if(cycleBadge.dataset){cycleBadge.dataset.short=shortText;cycleBadge.dataset.tiny=(fast?'⚡':'')+(mine?mine.hours:min)+'h';}
  cycleBadge.title=entries.map(e=>e.name+' '+e.hours+'시간 · '+(e.source==='official'?'공식 현재 API 조회값':'최근 연속 정산 기록에서 추정')+(e.sel?' (현재 보는 거래소)':'')).join(' / ')+changed;}
 const CYCLE_EXCHANGES=[['BINANCE','Binance'],['BYBIT','Bybit'],['OKX','OKX'],['BITGET','Bitget'],['MEXC','MEXC']];
 // 현재 보는 거래소와 무관하게 주요 거래소의 공식 현재 정산 주기를 모두 조회 (개별 실패는 무시)
@@ -64,7 +70,7 @@ chart.panes()[0].setStretchFactor(6);chart.panes()[1].setStretchFactor(1.5);char
 funding.createPriceLine({price:0,color:'#6b7280',lineWidth:1,lineStyle:LC.LineStyle.Dotted,axisLabelVisible:false});
 const markers=LC.createSeriesMarkers(candles,[]);
 let all=[],rates=[],signals=[],mapped=new Map(),unmappedFunding=[],controller,run=0,windowStart=0,windowEnd=0,showLines=true,busy=false,selectedSignal=null,changingWindow=false;
-let signalSidebar=null,signalSettings=SignalSidebar.settings(),signalFundingPage=0;
+let signalSidebar=null,signalSettings=SignalSidebar.settings(cellRead(SIGNAL_SETTINGS_KEY)||{}),signalFundingPage=0;
 let selectedGuideVisible=false, selectedGuideTimer, selectedCountdownTimer, selectedGuideDeadline=0, selectedGuideTime=null, selectedGuideKind='signal';
 
 // [🚀 5일 급등락 하이라이트 상태 관리]
@@ -368,6 +374,19 @@ rulerHost.addEventListener('pointerdown',event=>{
 });
 // Keep the symbol tied to the chart being loaded, rather than an unsubmitted input edit.
 const chartIdentityControls=$('chartIdentityControls');
+// 24시간 변동률 배지(타임프레임 옆). 값은 ChartWorkspace가 거래소 시세 목록에서 받아 줍니다.
+const chartChange=document.createElement('span');chartChange.id='chartChange';chartChange.hidden=true;chartChange.setAttribute('role','status');$('intervalSelect').after(chartChange);
+let chartChangeValue=null;
+function renderChartChange(){
+ const m=loadedMarket||{ex:$('exchangeSelect').value,symbol:$('symbolInput').value},v=chartChangeValue;
+ const ok=v&&Number.isFinite(v.change)&&v.market?.ex===m.ex&&v.market?.symbol===m.symbol;
+ chartChange.hidden=!ok;if(!ok)return;
+ const c=v.change,text=(c>0?'+':'')+(Math.abs(c)>=100?c.toFixed(1):c.toFixed(2))+'%';
+ if(chartChange.textContent!==text)chartChange.textContent=text;
+ chartChange.dataset.dir=c>0?'up':c<0?'down':'flat';chartChange.dataset.big=String(Math.abs(c)>=20);
+ chartChange.title='24시간 변동률 '+text+' · 거래소 시세 기준 · '+new Date(v.at).toLocaleTimeString('ko-KR',{hour12:false});
+}
+function setChartChange(value){chartChangeValue=value||null;renderChartChange();}
 const chartSymbolLabel=$('chartSymbolLabel');
 for (const type of ['pointerdown', 'dblclick', 'wheel']) {
   chartIdentityControls.addEventListener(type, e => {
@@ -739,7 +758,14 @@ syncChartFullscreen();
 
 function windowStartFor(c){return Math.max(0,Math.min(all.length-WINDOW,Math.floor(c-WINDOW/2)));}
 function lowerBound(a,t){let l=0,r=a.length;while(l<r){const m=(l+r)>>>1;if(a[m].time<t)l=m+1;else r=m;}return l;}
-function thresholds(){const warn=Number($('warnThresh').value),ext=Number($('extThresh').value);if(!$('warnThresh').value||!$('extThresh').value||!Number.isFinite(warn)||!Number.isFinite(ext)||ext>warn)throw Error('극단 경고는 1차 경고 이하의 숫자로 입력하세요.');return {warn,ext};}
+function thresholdInput(){const warn=Number($('warnThresh').value),ext=Number($('extThresh').value);if(!$('warnThresh').value||!$('extThresh').value||!Number.isFinite(warn)||!Number.isFinite(ext)||ext>warn)throw Error('극단 경고는 1차 경고 이하의 숫자로 입력하세요.');return {warn,ext};}
+// 이 차트(칸)의 1차/극단 경고값. 상단 입력칸은 선택한 칸의 값을 보여 줄 뿐이므로 계산은 이 값을 씁니다.
+let fundingThresholds=(v=>v&&Number.isFinite(v.warn)&&Number.isFinite(v.ext)&&v.ext<=v.warn?{warn:v.warn,ext:v.ext}:null)(cellRead(THRESHOLD_KEY))||{warn:-.5,ext:-2};
+// 분할 칸은 처음 열 때 자기 저장값을 만들어 두어, 이후 기준 차트를 바꿔도 따라 바뀌지 않게 합니다.
+if(chartCellSuffix){try{if(localStorage.getItem(THRESHOLD_KEY+chartCellSuffix)===null)cellWrite(THRESHOLD_KEY,fundingThresholds);if(localStorage.getItem(SIGNAL_SETTINGS_KEY+chartCellSuffix)===null)cellWrite(SIGNAL_SETTINGS_KEY,SignalSidebar.settings(cellRead(SIGNAL_SETTINGS_KEY)||{}));}catch{}}
+function thresholds(){return {warn:fundingThresholds.warn,ext:fundingThresholds.ext};}
+function syncThresholdInputs(){const v=globalThis.ChartWorkspace?.activeThresholds?.()||fundingThresholds;for(const [id,key]of [['warnThresh','warn'],['extThresh','ext']]){const el=$(id);if(el&&!(thresholdTarget!==null&&document.activeElement===el)&&Number(el.value)!==v[key])el.value=String(v[key]);}}
+function applyThresholds(value){fundingThresholds={warn:value.warn,ext:value.ext};cellWrite(THRESHOLD_KEY,fundingThresholds);syncThresholdInputs();globalThis.ChartWorkspace?.thresholdsChanged?.(fundingThresholds);if(all.length){rebuild();renderWindow(+$('historyPosition').value);}}
 function rebuild(){const {warn,ext}=thresholds();
  const result=FundingEngine.mapToCandles(all,rates,duration[$('intervalSelect').value],warn,ext,time=>TimeframeEngine.end(time,$('intervalSelect').value));
  mapped=result.mapped;signals=result.signals;unmappedFunding=result.unmapped;
@@ -1273,7 +1299,7 @@ async function jumpToChartDate(target,signal,interval=loadedMarket?.int){
 }
 
 async function loadData(options={}){const dateTarget=Number.isFinite(options.dateTarget)?options.dateTarget:null;if(options.timeframe&&duration[options.timeframe])$('intervalSelect').value=options.timeframe;try{thresholds();}catch(e){if(dateTarget!==null)throw e;return status(e.message,true);}const symbol=$('symbolInput').value.trim().toUpperCase();if(!/^[A-Z0-9_-]+$/.test(symbol)){if(dateTarget!==null)throw Error('유효한 심볼을 입력하세요.');return status('유효한 심볼을 입력하세요.',true);}
- chartDateFocus=null;clearLocationGuide();if(dateTarget===null)dateNavigation?.cancel();navigationController?.abort();navigationController=new AbortController();controller?.abort();controller=new AbortController();const signal=controller.signal,id=++run,ex=$('exchangeSelect').value,int=$('intervalSelect').value;loadedMarket={ex,symbol,int,id};globalThis.ChartWorkspace?.marketChanged(loadedMarket);historyState={id,buffer:[],pending:new Set(),exhausted:new Set()};$('historyLoading').hidden=true;chartSymbolLabel.textContent=FundingEngine.contract(ex,symbol);chartSymbolLabel.title=ex+' · '+chartSymbolLabel.textContent+' · '+$('intervalSelect').selectedOptions[0].text;busy=true;clearRuler();selectedSignal=null;for(const s of paneScaleSeries)resetCustomPriceRange(s);all=[];rates=[];signals=[];mapped.clear();strategySignals=[];signalFundingPage=0;candles.setData([]);volume?.setData([]);funding?.setData([]);settlementCycle?.setData([]);cycleMarkers?.setMarkers([]);studyPanels?.clearData();cycleHistory=[];cycleTransitions=[];cycleValues.clear();cycleFast=new Uint8Array(0);officialCycle=null;otherCycles=[];unmappedFunding=[];cycleCaption.textContent='정산 주기: 이력 수집 중';cycleBadge.hidden=true;markers.setMarkers([]);renderList();
+ chartDateFocus=null;clearLocationGuide();if(dateTarget===null)dateNavigation?.cancel();navigationController?.abort();navigationController=new AbortController();controller?.abort();controller=new AbortController();const signal=controller.signal,id=++run,ex=$('exchangeSelect').value,int=$('intervalSelect').value;loadedMarket={ex,symbol,int,id};globalThis.ChartWorkspace?.marketChanged(loadedMarket);if(typeof renderChartChange==='function')renderChartChange();historyState={id,buffer:[],pending:new Set(),exhausted:new Set()};$('historyLoading').hidden=true;chartSymbolLabel.textContent=FundingEngine.contract(ex,symbol);chartSymbolLabel.title=ex+' · '+chartSymbolLabel.textContent+' · '+$('intervalSelect').selectedOptions[0].text;busy=true;clearRuler();selectedSignal=null;for(const s of paneScaleSeries)resetCustomPriceRange(s);all=[];rates=[];signals=[];mapped.clear();strategySignals=[];signalFundingPage=0;candles.setData([]);volume?.setData([]);funding?.setData([]);settlementCycle?.setData([]);cycleMarkers?.setMarkers([]);studyPanels?.clearData();cycleHistory=[];cycleTransitions=[];cycleValues.clear();cycleFast=new Uint8Array(0);officialCycle=null;otherCycles=[];unmappedFunding=[];cycleCaption.textContent='정산 주기: 이력 수집 중';cycleBadge.hidden=true;markers.setMarkers([]);renderList();
  $('coverage').textContent='선택 거래소 USDT 무기한 선물 · 제공 가능한 이력 끝까지 수집 · 과거 구간은 날짜로 이동(Alt+G) 또는 하단 슬라이더로 이동 · 전체 이력은 계속 수집';
  status(`${ex} ${symbol} · 과거 이력 수집 시작`);startFundingUpdates(ex,symbol,int,id);
  const context={ex,symbol,int,id,signal};
@@ -1304,7 +1330,11 @@ $('searchBtn').onclick=loadData;$('symbolInput').onkeydown=e=>{if(e.key==='Enter
 $('oldestBtn').onclick=()=>{chartDateFocus=null;renderWindow(0);};$('latestBtn').onclick=()=>{chartDateFocus=null;renderWindow(all.length-1);};
 let sliderTimer;$('historyPosition').oninput=()=>{chartDateFocus=null;clearTimeout(sliderTimer);sliderTimer=setTimeout(()=>renderWindow(+$('historyPosition').value),100);};
 $('btnToggleLines').onclick=function(){showLines=!showLines;this.classList.toggle('active',showLines);schedule();};
-for(const id of ['warnThresh','extThresh'])$(id).onchange=()=>{try{rebuild();renderWindow(+$('historyPosition').value);}catch(e){status(e.message,true);}};
+// 입력을 시작한 순간의 차트에 적용합니다(입력 중 다른 칸을 눌러도 원래 칸에 적용).
+for(const id of ['warnThresh','extThresh'])for(const type of ['focus','input'])$(id).addEventListener(type,()=>{if(thresholdTarget===null)thresholdTarget=globalThis.ChartWorkspace?.activeCell?.()??0;});
+for(const id of ['warnThresh','extThresh'])$(id).addEventListener('blur',()=>setTimeout(()=>{thresholdTarget=null;syncThresholdInputs();},0));
+for(const id of ['warnThresh','extThresh'])$(id).onchange=()=>{const target=thresholdTarget??globalThis.ChartWorkspace?.activeCell?.()??0;thresholdTarget=null;try{const value=thresholdInput();if(target>0&&globalThis.ChartWorkspace?.setActiveThresholds?.(value,target)){status((target+1)+'번 차트에 경고값 적용: 1차 '+value.warn+'% · 극단 '+value.ext+'%');return;}applyThresholds(value);}catch(e){status(e.message,true);syncThresholdInputs();}};
+syncThresholdInputs();
 
 // 지표 패널 매니저 (indicators.js) — 모든 함수/변수 정의가 끝난 뒤 생성
 studyPanels=new StudyPanelManager();buildFundingCards();
@@ -1550,7 +1580,7 @@ function applySignalCommand(command){
  if(command.kind==='settings'){
   const patch={};for(const key of ['rsi','fundingRsi','combo'])if(typeof command.patch?.[key]==='boolean')patch[key]=command.patch[key];
   for(const key of ['fundingThreshold','fundingHours','fundingWindowMinutes','fundingTransitionMinutes'])if(typeof command.patch?.[key]==='number'&&Number.isFinite(command.patch[key]))patch[key]=command.patch[key];
-  signalSettings=SignalSidebar.settings({...signalSettings,...patch});calculateStrategySignals();renderSignalMarkers(all.slice(windowStart,windowEnd));schedule();
+  signalSettings=SignalSidebar.settings({...signalSettings,...patch});if(typeof cellWrite==='function')cellWrite(SIGNAL_SETTINGS_KEY,signalSettings);calculateStrategySignals();renderSignalMarkers(all.slice(windowStart,windowEnd));schedule();
  }else if(command.kind==='filter'){
   currentStrategyFilter=['all','funding_rsi','rsi','combo'].includes(command.filter)?command.filter:'all';
  }else if(command.kind==='page'){
@@ -1841,8 +1871,11 @@ globalThis.ChartWorkspace?.bind({
  selectMarket:selectWorkspaceMarket,action:action=>chartViewActions[action]?.(),
  onSplit:()=>{if(all.length)controller?.abort();scannerController?.abort();fundingRankController?.abort();fundingCycleController?.abort();clearTimeout(fundingCycleTimer);},
  dispose:()=>{signalSidebar?.dispose();controller?.abort();navigationController?.abort();stopFundingUpdates();clearLocationGuide();clearTimeout(surgeHighlight.timer);clearInterval(surgeHighlight.countdownInterval);},
- schedule,syncFullscreen:syncChartFullscreen,fullscreen:toggleChartFullscreen,jumpDate:()=>$('gotoDateBtn').click()
+ schedule,syncFullscreen:syncChartFullscreen,fullscreen:toggleChartFullscreen,jumpDate:()=>$('gotoDateBtn').click(),
+ setThresholds:value=>{try{applyThresholds(value);}catch(e){status(e.message,true);}},
+ setChange:setChartChange
 });
+globalThis.ChartWorkspace?.subscribe?.(syncThresholdInputs);globalThis.ChartWorkspace?.thresholdsChanged?.(fundingThresholds);
 signalSidebar=SignalSidebar.bind({workspace:globalThis.ChartWorkspace,document,formatTime:date,formatPrice:price=>typeof ScannerEngine!=='undefined'?ScannerEngine.formatPrice(price):Number(price).toFixed(4)});
 $('searchBtn').onclick=loadInputMarket;$('symbolInput').onkeydown=e=>{if(e.key==='Enter')loadInputMarket();};$('exchangeSelect').onchange=loadInputMarket;
 if(!globalThis.ChartWorkspace?.embedded){const sharedCatalog=globalThis.MarketCatalog?.create();globalThis.FundingArchiveUI?.bind({document,workspace:globalThis.ChartWorkspace,page:fundingPage,binancePage:async(startTime,endTime,signal)=>FundingArchive.binanceBatch(await json('https://fapi.binance.com/fapi/v1/fundingRate',{startTime,endTime,limit:1000},signal)),catalog:sharedCatalog||globalThis.MarketCatalog.create(),loadMarket:loadDetectedMarket});setupSidebarTabs();setupScanner();setupFundingRank();const sharedBacktestStore=globalThis.BacktestCache?.open();const sharedStore={get:async(k,n)=>(await sharedBacktestStore).get(k,n),put:async(k,d,o)=>(await sharedBacktestStore).put(k,d,o),deletePage:async(k)=>(await sharedBacktestStore).deletePage(k),keys:async()=>(await sharedBacktestStore).keys(),info:async()=>(await sharedBacktestStore).info()};const sharedAdapter=globalThis.BacktestCache?.adapter({candlePage,fundingPage,store:sharedStore});const resolveSharedListing=async(symbol,signal)=>{const norm=String(symbol||'').trim().toUpperCase(),base=norm.replace(/USDT$/,'');const catRow=sharedCatalog?.lookup?.('BINANCE',norm)||sharedCatalog?.lookup?.('BINANCE',base);if(catRow?.listedAt&&catRow.listedAt>1567296000)return catRow.listedAt;try{const probe=await json('https://fapi.binance.com/fapi/v1/klines',{symbol:norm,interval:'1m',startTime:0,limit:1},signal);if(Array.isArray(probe)&&probe.length&&Number.isFinite(probe[0]?.[0]))return Math.floor(probe[0][0]/1000);}catch(_){}return null;};const sharedArchive=globalThis.BacktestArchive&&globalThis.TimeframeEngine?globalThis.BacktestArchive.create({candlePage:sharedAdapter.candlePage,store:sharedStore,prefetchCount:6,resolveListing:resolveSharedListing,lower:(tf,symbol)=>1567296000}):null;const sharedBacktestData=globalThis.BacktestData?.create(sharedArchive?{...sharedAdapter,candlePage:sharedArchive.candlePage}:sharedAdapter);globalThis.ChartDashboard?.bind({workspace:chartWorkspace,selectMarket:loadDetectedMarket,chartWorkspace:globalThis.ChartWorkspace,backtestData:sharedBacktestData,onBacktestJump:async(m,time)=>{if(globalThis.ChartWorkspace?.selectActive(m,{kind:'date',time}))return;if(loadedMarket&&m.ex===loadedMarket.ex&&m.symbol===loadedMarket.symbol&&m.int===loadedMarket.int)await jumpToChartDate(time,new AbortController().signal,m.int);else await selectWorkspaceMarket(m,{kind:'date',time});}});globalThis.ChartSidebar=globalThis.WorkspaceSidebar?.bind({window:globalThis,workspace:chartWorkspace,onVisibilityChange:()=>signalSidebar?.render?.()});}

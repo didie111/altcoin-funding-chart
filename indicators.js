@@ -723,13 +723,14 @@ class StudyPanelManager {
     this.cacheBars = null;
     this.cacheKey = '';
     this.settings = RsiEngine.normalize();
-    this.storageKey = 'funding-chart-studies-v1';
+    // 분할 칸마다 따로 저장합니다(app.js의 chartCellSuffix). 칸 저장값이 없으면 기준(1번) 차트 값을 씁니다.
+    this.storageKey = 'funding-chart-studies-v1' + (globalThis.chartCellSuffix || '');
     this.lastAlertTime = null;
 
     let saved = null;
 
     try {
-      saved = JSON.parse(localStorage.getItem(this.storageKey));
+      saved = JSON.parse(localStorage.getItem(this.storageKey) ?? localStorage.getItem('funding-chart-studies-v1'));
 
       if (saved?.rsi) {
         const settings={...saved.rsi};
@@ -786,6 +787,10 @@ class StudyPanelManager {
     this.toolsOpen = null;
     this.titleTap = {id: null, time: 0};
     this.titlePointer = 'mouse';
+    // 분할 칸은 처음 열 때 자기 지표 저장값을 만들어 둡니다(이후 기준 차트 변경을 따라가지 않음).
+    try {
+      if (globalThis.chartCellSuffix && localStorage.getItem(this.storageKey) === null && saved) localStorage.setItem(this.storageKey, JSON.stringify(saved));
+    } catch {}
     this.buildAddMenu();
     this.bindSettings();
     this.applyOrder();

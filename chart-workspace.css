@@ -131,3 +131,120 @@ body.chart-layout-four #chart-container>:not(#chartWorkspace){display:none!impor
  .chart-touch-device:not(.chart-touch-overview) #drawingHistoryControls{flex:1 0 100%;display:flex;justify-content:space-between;gap:2px;border-top:1px solid #263244;padding-top:3px}
  .chart-touch-device:not(.chart-touch-overview) #drawingHistoryControls button{height:30px}
 }
+
+/* 2026-12-07 긴 코인 이름: 이름만 말줄임(…)으로 줄고, 타임프레임·정산 배지·도구 버튼은 밀리거나 겹치지 않음 */
+#chartIdentityControls{min-width:0}
+#chartSymbolLabel{display:block;position:relative;flex:0 1 auto;min-width:46px;padding-right:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:20px}
+#chartSymbolLabel::after{position:absolute;right:4px;top:50%;transform:translateY(-50%);line-height:1}
+#intervalSelect{flex-shrink:0;field-sizing:content}
+.chart-market-exchange{flex-shrink:0}
+#cycle-badge{flex:0 3 auto;min-width:0}
+body:not(.chart-layout-four) #chartSymbolLabel{max-width:230px}
+.chart-quad #chartSymbolLabel{min-width:46px;flex-shrink:1}
+@media (max-width:700px){
+ .chart-touch-device:not(.chart-touch-overview) #chartSymbolLabel{padding-right:24px;line-height:22px;flex:0 1 auto;min-width:60px}
+ .chart-touch-device:not(.chart-touch-overview) #chartSymbolLabel::after{right:8px}
+}
+
+/* 2026-12-07 화면 분할 1~10: PC 배치 */
+#chartGrid.four[data-count="2"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(1,minmax(0,1fr))}
+#chartGrid.four[data-count="3"]:not(.cell-maximized){grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(1,minmax(0,1fr))}
+#chartGrid.four[data-count="4"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+#chartGrid.four[data-count="5"]:not(.cell-maximized){grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+#chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell:nth-child(1 of .chart-cell){grid-column:span 2}
+#chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell:nth-child(2 of .chart-cell){grid-column:span 2}
+#chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell:nth-child(3 of .chart-cell){grid-column:span 2}
+#chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell:nth-child(4 of .chart-cell){grid-column:span 3}
+#chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell:nth-child(5 of .chart-cell){grid-column:span 3}
+#chartGrid.four[data-count="6"]:not(.cell-maximized){grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+#chartGrid.four[data-count="7"]:not(.cell-maximized){grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+#chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-child(1 of .chart-cell){grid-column:span 3}
+#chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-child(2 of .chart-cell){grid-column:span 3}
+#chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-child(3 of .chart-cell){grid-column:span 3}
+#chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-child(4 of .chart-cell){grid-column:span 3}
+#chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-child(5 of .chart-cell){grid-column:span 4}
+#chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-child(6 of .chart-cell){grid-column:span 4}
+#chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-child(7 of .chart-cell){grid-column:span 4}
+#chartGrid.four[data-count="8"]:not(.cell-maximized){grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+#chartGrid.four[data-count="9"]:not(.cell-maximized){grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+#chartGrid.four[data-count="10"]:not(.cell-maximized){grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+/* 휴대폰: 2·3분할은 세로 한 줄, 4분할 이상은 두 줄(홀수면 마지막 칸이 가로 전체) · 한 칸 약 300px */
+.chart-mobile-page #chartGrid.four[data-count="2"]:not(.cell-maximized){grid-template-columns:repeat(1,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));flex-basis:600px}
+.chart-mobile-page #chartGrid.four[data-count="2"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+.chart-mobile-page #chartGrid.four[data-count="3"]:not(.cell-maximized){grid-template-columns:repeat(1,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));flex-basis:900px}
+.chart-mobile-page #chartGrid.four[data-count="3"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+.chart-mobile-page #chartGrid.four[data-count="4"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));flex-basis:600px}
+.chart-mobile-page #chartGrid.four[data-count="4"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+.chart-mobile-page #chartGrid.four[data-count="5"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));flex-basis:900px}
+.chart-mobile-page #chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+.chart-mobile-page #chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell:nth-last-child(1 of .chart-cell){grid-column:span 2!important}
+.chart-mobile-page #chartGrid.four[data-count="6"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));flex-basis:900px}
+.chart-mobile-page #chartGrid.four[data-count="6"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+.chart-mobile-page #chartGrid.four[data-count="7"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));flex-basis:1200px}
+.chart-mobile-page #chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+.chart-mobile-page #chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-last-child(1 of .chart-cell){grid-column:span 2!important}
+.chart-mobile-page #chartGrid.four[data-count="8"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));flex-basis:1200px}
+.chart-mobile-page #chartGrid.four[data-count="8"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+.chart-mobile-page #chartGrid.four[data-count="9"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));flex-basis:1500px}
+.chart-mobile-page #chartGrid.four[data-count="9"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+.chart-mobile-page #chartGrid.four[data-count="9"]:not(.cell-maximized)>.chart-cell:nth-last-child(1 of .chart-cell){grid-column:span 2!important}
+.chart-mobile-page #chartGrid.four[data-count="10"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));flex-basis:1500px}
+.chart-mobile-page #chartGrid.four[data-count="10"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+/* 분할 선택 메뉴 */
+#chartTopbar{position:relative}
+.chart-layout-menu{position:fixed;right:6px;top:60px;z-index:1000;display:grid;grid-template-columns:repeat(5,64px);gap:6px;padding:10px;background:#0f172a;border:1px solid #334155;border-radius:10px;box-shadow:0 10px 28px #000c}
+.chart-layout-menu button{display:flex;flex-direction:column;align-items:center;gap:5px;width:64px;height:auto!important;padding:7px 4px!important;border:1px solid #334155;border-radius:7px;background:#1e293b;color:#cbd5e1;font-size:11px;font-weight:700;cursor:pointer}
+.chart-layout-menu button:hover,.chart-layout-menu button:focus-visible{background:#263449;border-color:#60a5fa;color:#fff}
+.chart-layout-menu button[aria-checked=true]{background:#1d4ed8;border-color:#93c5fd;color:#fff}
+.chart-layout-icon{display:grid;width:40px;height:26px;gap:2px}
+.chart-layout-icon i{display:block;background:#94a3b8;border-radius:1.5px}
+.chart-layout-menu button[aria-checked=true] .chart-layout-icon i{background:#e0f2fe}
+.chart-layout-icon[data-count="1"]{grid-template-columns:repeat(1,1fr);grid-template-rows:repeat(1,1fr)}
+.chart-layout-icon[data-count="2"]{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(1,1fr)}
+.chart-layout-icon[data-count="3"]{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(1,1fr)}
+.chart-layout-icon[data-count="4"]{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr)}
+.chart-layout-icon[data-count="5"]{grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(2,1fr)}
+.chart-layout-icon[data-count="5"] i:nth-child(1){grid-column:span 2}
+.chart-layout-icon[data-count="5"] i:nth-child(2){grid-column:span 2}
+.chart-layout-icon[data-count="5"] i:nth-child(3){grid-column:span 2}
+.chart-layout-icon[data-count="5"] i:nth-child(4){grid-column:span 3}
+.chart-layout-icon[data-count="5"] i:nth-child(5){grid-column:span 3}
+.chart-layout-icon[data-count="6"]{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr)}
+.chart-layout-icon[data-count="7"]{grid-template-columns:repeat(12,1fr);grid-template-rows:repeat(2,1fr)}
+.chart-layout-icon[data-count="7"] i:nth-child(1){grid-column:span 3}
+.chart-layout-icon[data-count="7"] i:nth-child(2){grid-column:span 3}
+.chart-layout-icon[data-count="7"] i:nth-child(3){grid-column:span 3}
+.chart-layout-icon[data-count="7"] i:nth-child(4){grid-column:span 3}
+.chart-layout-icon[data-count="7"] i:nth-child(5){grid-column:span 4}
+.chart-layout-icon[data-count="7"] i:nth-child(6){grid-column:span 4}
+.chart-layout-icon[data-count="7"] i:nth-child(7){grid-column:span 4}
+.chart-layout-icon[data-count="8"]{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr)}
+.chart-layout-icon[data-count="9"]{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
+.chart-layout-icon[data-count="10"]{grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(2,1fr)}
+@media (max-width:700px){.chart-layout-menu{position:fixed;left:8px;right:8px;top:auto;bottom:12px;grid-template-columns:repeat(5,1fr);padding:12px}.chart-layout-menu button{width:auto}}
+/* 좁은 분할 칸: 칸 너비 기준으로 정산 배지·보조 버튼을 숨겨 코인 이름과 타임프레임이 겹치지 않게 함 */
+#chartWorkspace,.chart-cell-main{container-type:inline-size}
+#cycle-badge{min-width:34px}
+@container (max-width:420px){.chart-embedded #cycle-badge,.chart-quad #cycle-badge{display:none!important}}
+@container (max-width:330px){:is(.chart-embedded,.chart-quad) #drawingHistoryControls :is(#drawingUndo,#drawingRedo,#drawingObjectsToggle){display:none!important}:is(.chart-embedded,.chart-quad) #chartIdentityControls{gap:2px!important}}
+@container (max-width:240px){:is(.chart-embedded,.chart-quad) #drawingHistoryControls #chartCellDate{display:none!important}:is(.chart-embedded,.chart-quad) #chartSymbolLabel{min-width:36px!important}}
+/* 24시간 변동률 배지 */
+#chartChange{flex:0 0 auto;display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:5px;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.1px;white-space:nowrap;cursor:default}
+#chartChange[hidden]{display:none}
+#chartChange[data-dir=up]{color:#4ade80;background:#14532d99;border:1px solid #22c55e66}
+#chartChange[data-dir=down]{color:#f87171;background:#7f1d1d99;border:1px solid #ef444466}
+#chartChange[data-dir=flat]{color:#cbd5e1;background:#33415599;border:1px solid #64748b66}
+#chartChange[data-big=true][data-dir=up]{color:#052e16;background:#22c55e;border-color:#86efac}
+#chartChange[data-big=true][data-dir=down]{color:#fff;background:#dc2626;border-color:#fca5a5}
+.chart-quad #chartChange,.chart-embedded #chartChange{font-size:10px;height:19px;padding:0 5px}
+@container (max-width:240px){:is(.chart-embedded,.chart-quad) #chartChange{display:none!important}}
+@media (max-width:700px){.chart-touch-device:not(.chart-touch-overview) #chartChange{height:30px;font-size:14px;padding:0 8px;border-radius:7px}}
+.chart-touch-overview #chartChange{font-size:10px;height:18px;padding:0 4px}
+/* 휴대폰 1줄: 변동률 배지가 있을 때 정산 배지는 "⚡4h"로 줄여 한 줄에 맞춤 */
+@media (max-width:700px){
+ .chart-touch-device:not(.chart-touch-overview) #chartIdentityControls:has(#chartChange:not([hidden]))~#cycle-badge:not(.expanded)::after{content:attr(data-tiny)}
+ .chart-touch-device:not(.chart-touch-overview) #chartChange{font-size:13px;padding:0 6px}
+ .chart-touch-device:not(.chart-touch-overview) #cycle-badge{padding:0 7px}
+ .chart-touch-device:not(.chart-touch-overview) #intervalSelect{font-size:13px;padding:0 4px}
+ .chart-touch-device:not(.chart-touch-overview) #chartSymbolLabel{font-size:14px}
+}

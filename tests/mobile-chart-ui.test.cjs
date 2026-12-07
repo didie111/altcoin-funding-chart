@@ -111,3 +111,94 @@ test('the funding cycle badge keeps its full text and adds a short phone label',
   ctx.update();
   assert.equal(badge.dataset.short, '⚡ 정산 4h');
 });
+
+// 2026-12-07 (2차): 2~10분할, 칸별 설정 복제, 칸별 경고값, 터치 조준점 그리기
+const Workspace = require('../chart-workspace.js');
+function splitHarness(saved = {}, extra = {}) {
+  const ids = new Map(), messages = [], storage = new Map([['funding-chart-layout-v1', JSON.stringify(saved)], ...Object.entries(extra)]);
+  class El {
+    constructor(tag) { this.tagName = tag; this.children = []; this.attrs = {}; this.dataset = {}; this.classes = new Set(); this.classList = {add: n => this.classes.add(n), toggle: (n, on) => on ? this.classes.add(n) : this.classes.delete(n), contains: n => this.classes.has(n)}; if (tag === 'iframe') this.contentWindow = {postMessage: data => messages.push({frame: this, data})}; }
+    set id(v) { this._id = v; ids.set(v, this); } get id() { return this._id; }
+    set className(v) { this.classes = new Set(v.split(' ')); }
+    append(...n) { for (const x of n) { x.remove(); x.parent = this; this.children.push(x); } }
+    prepend(x) { x.remove(); x.parent = this; this.children.unshift(x); }
+    before(x) { this.parent?.append(x); }
+    remove() { if (this.parent) { this.parent.children = this.parent.children.filter(c => c !== this); this.parent = null; } }
+    setAttribute(k, v) { this.attrs[k] = String(v); } addEventListener() {}
+  }
+  const doc = {body: new El('body'), documentElement: new El('html'), createElement: t => new El(t), getElementById: id => ids.get(id), addEventListener() {}, querySelector: () => null};
+  doc.documentElement.style = {setProperty() {}};
+  for (const id of ['exchangeSelect', 'symbolInput', 'intervalSelect', 'chartWorkspace', 'chartTopbar', 'chartBody', 'drawingHistoryControls', 'chartSymbolLabel', 'host']) { const e = new El('div'); e.id = id; doc.body.append(e); }
+  const win = {document: doc, innerWidth: 1400, innerHeight: 900, requestAnimationFrame() {}, matchMedia: () => ({matches: false}), DrawingEngine: require('../drawing-engine.js'), location: new URL('https://example.test/'), localStorage: {getItem: k => storage.has(k) ? storage.get(k) : null, setItem: (k, v) => storage.set(k, v)}, addEventListener() {}, SymbolPicker: {bind: () => ({open() {}})}, MarketCatalog: {create: () => ({})}};
+  win.parent = win;
+  const controller = Workspace.create(win);
+  controller.bind({touchLayout() {}, workspace: ids.get('chartWorkspace'), host: ids.get('host'), symbolButton: ids.get('chartSymbolLabel'), getMarket: () => ({ex: 'BINANCE', symbol: 'POWERUSDT', int: '4h'}), selectMarket() {}, schedule() {}, dispose() {}, onSplit() {}, syncFullscreen() {}, fullscreen() {}});
+  const frames = () => ids.get('chartGrid').children.filter(x => x.tagName === 'iframe');
+  return {controller, storage, frames, ids, messages};
+}
+
+test('layouts from 1 to 10 cells are saved and the grid carries the cell count', t => {
+  assert.equal(Workspace.preferences({layout: 7}).layout, 7);
+  assert.equal(Workspace.preferences({layout: 11}).layout, 1);
+  assert.equal(Workspace.preferences({layout: 10, markets: Array(12).fill({ex: 'BINANCE', symbol: 'BTCUSDT', int: '1h'})}).markets.length, 10);
+  const h = splitHarness(); t.after(() => h.controller.setLayout(1));
+  h.controller.setLayout(7);
+  assert.equal(h.frames().length, 6);
+  assert.equal(h.ids.get('chartGrid').dataset.count, '7');
+  assert.equal(h.ids.get('chartLayoutToggle').textContent, '⊞ 7분할');
+  assert.equal(JSON.parse(h.storage.get('funding-chart-layout-v1')).layout, 7);
+  h.controller.setLayout(3);
+  assert.deepEqual(h.frames().map(f => f.dataset.chartCell), ['1', '2']);
+  h.controller.setLayout(10);
+  assert.equal(h.frames().length, 9);
+  assert.equal(new Set(h.frames().map(f => f.dataset.chartCell)).size, 9);
+});
+
+test('new split cells copy the base chart indicators, signal settings and thresholds; drawings and reopened layouts are not overwritten', t => {
+  const base = {'funding-chart-studies-v1': '{"order":["price","rsi"]}', 'funding-chart-signal-settings-v1': '{"combo":true}', 'funding-chart-thresholds-v1': '{"warn":-1,"ext":-3}', 'funding-chart-drawings-v1:BINANCE:POWERUSDT': '{"items":[1]}'};
+  const h = splitHarness({}, base); t.after(() => h.controller.setLayout(1));
+  h.controller.setLayout(2);
+  for (const key of Workspace.cellSettingKeys) assert.equal(h.storage.get(key + ':cell1'), base[key]);
+  assert.equal(h.storage.get('funding-chart-studies-v1:cell2'), undefined);
+  assert.equal([...h.storage.keys()].filter(k => k.startsWith('funding-chart-drawings-v1')).length, 1, 'drawings are not copied');
+  h.storage.set('funding-chart-studies-v1:cell1', '{"order":["price"]}');
+  h.controller.setLayout(4);
+  assert.equal(h.storage.get('funding-chart-studies-v1:cell1'), '{"order":["price"]}', 'growing keeps existing cells');
+  assert.equal(h.storage.get('funding-chart-studies-v1:cell3'), base['funding-chart-studies-v1']);
+  const reopened = splitHarness({layout: 4}, {'funding-chart-studies-v1': 'base', 'funding-chart-studies-v1:cell2': 'own'}); t.after(() => reopened.controller.setLayout(1));
+  assert.equal(reopened.frames().length, 3);
+  assert.equal(reopened.storage.get('funding-chart-studies-v1:cell2'), 'own', 'a saved layout reopens with each cell\'s own settings');
+});
+
+test('threshold edits go to the chosen split cell only', t => {
+  const h = splitHarness(); t.after(() => h.controller.setLayout(1));
+  assert.equal(h.controller.setActiveThresholds({warn: -1, ext: -2}, 1), false, 'no split yet');
+  h.controller.setLayout(4);
+  assert.equal(h.controller.setActiveThresholds({warn: -1, ext: -3}, 0), false, 'the base chart applies its own value');
+  assert.equal(h.controller.setActiveThresholds({warn: -1, ext: 0}, 2), false, 'extreme must be at or below the first warning');
+  assert.equal(h.controller.setActiveThresholds({warn: -1, ext: -3}, 2), true);
+  const frame = h.frames().find(f => f.dataset.chartCell === '2');
+  assert.deepEqual(plain(frame.chartQueue.at(-1)), {type: 'thresholds-set', value: {warn: -1, ext: -3}});
+});
+
+test('touch drawing: drag moves the aim, taps place points, and the second tap finishes a trend line', () => {
+  const Drawings = require('../chart-drawings.js'), E = require('../drawing-engine.js');
+  const d = Object.create(Drawings.prototype), finished = [];
+  d.tool = 'trend'; d.aim = {x: 100, y: 50}; d.draft = null; d.store = {state: {hidden: false}}; d.api = {status() {}, schedule() {}};
+  d.host = {getBoundingClientRect: () => ({left: 0, top: 0})};
+  d.plotBounds = () => ({width: 300, bottom: 200, layout: [{id: 'price', top: 0, bottom: 200, height: 200}]});
+  d.point = e => ({anchor: {time: e.clientX, price: 1000 - e.clientY}, pane: {id: 'price'}});
+  d.newItem = (tool, p) => ({id: 'x', tool, pane: p.pane.id, points: [p.anchor]});
+  d.finish = item => { finished.push(E.clone(item)); d.draft = null; };
+  const g = {x: 10, y: 10, ax: 100, ay: 50, moved: false};
+  d.moveAim(g, {clientX: 12, clientY: 13});
+  assert.deepEqual(d.aim, {x: 100, y: 50}, 'tiny movement is a tap, not a drag');
+  d.placeAim();
+  assert.deepEqual(d.draft.points, [{time: 100, price: 950}]);
+  d.moveAim({...g, moved: false}, {clientX: 410, clientY: 400});
+  assert.deepEqual(d.aim, {x: 299, y: 199}, 'aim stays inside the plot');
+  assert.deepEqual(d.current, {time: 299, price: 801}, 'the preview follows the aim');
+  d.placeAim();
+  assert.equal(finished.length, 1);
+  assert.deepEqual(finished[0].points, [{time: 100, price: 950}, {time: 299, price: 801}]);
+});
