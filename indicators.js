@@ -672,6 +672,37 @@ class RsiPanePrimitive {
   }
 }
 
+// 볼린저 밴드 위·아래 밴드 사이를 옅게 칠합니다(가격 패널, 캔들 아래 층).
+class BollingerFillPrimitive {
+  constructor(getState) {
+    this.getState = getState;
+    this.view = {zOrder: () => 'bottom', renderer: () => ({draw: target => target.useMediaCoordinateSpace(scope => this.draw(scope))})};
+  }
+  attached(params) { this.chart = params.chart; this.series = params.series; this.requestUpdate = params.requestUpdate; }
+  detached() { this.chart = null; this.series = null; this.requestUpdate = null; }
+  paneViews() { const st = this.getState(); return st.visible && st.settings.fill && st.settings.fillOpacity > 0 ? [this.view] : []; }
+  update() { this.requestUpdate?.(); }
+  draw({context: ctx, mediaSize: {width, height}}) {
+    const st = this.getState(), cache = st.cache;
+    if (!this.chart || !this.series || !cache || !st.visible) return;
+    const range = this.chart.timeScale().getVisibleLogicalRange();
+    if (!range) return;
+    const start = Math.max(st.start, Math.floor(range.from) + st.start - 1), end = Math.min(st.end - 1, Math.ceil(range.to) + st.start + 1);
+    const x = i => this.chart.timeScale().logicalToCoordinate(i - st.start), y = v => this.series.priceToCoordinate(v);
+    const hex = st.settings.bandColor.replace('#', ''), rgb = [0, 2, 4].map(k => parseInt(hex.substring(k, k + 2), 16));
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, width, height); ctx.clip();
+    ctx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${st.settings.fillOpacity / 100})`;
+    let seg = [];
+    const paint = () => { if (seg.length > 1) { ctx.beginPath(); ctx.moveTo(seg[0][0], seg[0][1]); for (const q of seg) ctx.lineTo(q[0], q[1]); for (let j = seg.length - 1; j >= 0; j--) ctx.lineTo(seg[j][0], seg[j][2]); ctx.closePath(); ctx.fill(); } seg = []; };
+    for (let i = start; i <= end; i++) {
+      if (!Number.isFinite(cache.upper[i]) || !Number.isFinite(cache.lower[i])) { paint(); continue; }
+      const px = x(i), a = y(cache.upper[i]), b = y(cache.lower[i]);
+      if (px !== null && a !== null && b !== null) seg.push([px, a, b]);
+    }
+    paint(); ctx.restore();
+  }
+}
+
 class StudyPanelManager {
   constructor() {
     this.panels = new Map([
@@ -741,6 +772,19 @@ class StudyPanelManager {
     } catch {}
 
     this.create('rsi');
+    // 볼린저 밴드: 별도 패널이 아니라 가격(캔들) 패널 위에 겹쳐 그립니다. 선 3개는 가격 패널의 members에 함께 들어가
+    // 패널 이동·최대화·숨기기 때 캔들과 같이 움직입니다. 켜고 끄기는 this.bb.active / hidden으로 따로 관리합니다.
+    this.bb = {active: false, hidden: false, settings: BollingerEngine.normalize(saved?.bb?.settings), cache: null, cacheBars: null, cacheKey: ''};
+    if (saved?.bb) { this.bb.active = saved.bb.active === true; this.bb.hidden = saved.bb.hidden === true; }
+    {
+      const price = this.panels.get('price'), pane = candles.getPane().paneIndex();
+      const line = () => chart.addSeries(LC.LineSeries, {lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, visible: false, priceScaleId: 'right'}, pane);
+      this.bbSeries = [line(), line(), line()];
+      this.bbFill = new BollingerFillPrimitive(() => ({visible: this.bbVisible(), cache: this.bb.cache, settings: this.bb.settings, start: windowStart, end: windowEnd}));
+      this.bbSeries[0].attachPrimitive(this.bbFill);
+      price.members.push(...this.bbSeries);
+      this.applyBollingerStyle();
+    }
 
     if (saved) {
       for (const [id, p] of this.panels) {
@@ -879,6 +923,8 @@ class StudyPanelManager {
   visibleMembers(panel) {
     const visible = this.isVisible(panel);
     const s = this.settings;
+
+    if (panel.id === 'price') return panel.members.map((_, i) => visible && (i === 0 || (this.bb.active && !this.bb.hidden)));
 
     return panel.members.map((_, i) =>
       visible &&
@@ -1377,7 +1423,180 @@ class StudyPanelManager {
     this.lastAlertTime = latestTime ?? null;
   }
 
+  // ---- 볼린저 밴드 ----
+  bbVisible() {
+    const price = this.panels.get('price');
+    return Boolean(this.bb.active && !this.bb.hidden && price && this.isVisible(price));
+  }
+
+  applyBollingerStyle() {
+    const s = this.bb.settings;
+    this.bbSeries?.forEach((series, k) => series.applyOptions({color: k === 1 ? s.middleColor : s.bandColor, lineWidth: s.lineWidth}));
+    this.bbFill?.update();
+  }
+
+  ensureBollinger() {
+    const s = this.bb.settings, key = [s.length, s.mult, s.source].join('|');
+    if (this.bb.cacheBars === all && this.bb.cacheKey === key) return;
+    this.bb.cache = BollingerEngine.calculate(all.length, i => BollingerEngine.price(all[i], s.source), s);
+    this.bb.cacheBars = all;
+    this.bb.cacheKey = key;
+  }
+
+  renderBollinger(part) {
+    if (!this.bb.active) { this.bbSeries?.forEach(series => series.setData([])); this.bb.cache = null; this.bb.cacheBars = null; this.updateBollingerLegend(); return; }
+    this.ensureBollinger();
+    const arrays = [this.bb.cache.upper, this.bb.cache.middle, this.bb.cache.lower];
+    this.bbSeries.forEach((series, k) => series.setData(part.map((bar, i) => Number.isFinite(arrays[k][windowStart + i]) ? {time: bar.time, value: arrays[k][windowStart + i]} : {time: bar.time})));
+    this.applyVisibility();
+    this.bbFill.update();
+    this.updateBollingerLegend();
+  }
+
+  updateBollingerLive(from, oldLast) {
+    if (!this.bb.active) return;
+    this.ensureBollinger();
+    const arrays = [this.bb.cache.upper, this.bb.cache.middle, this.bb.cache.lower];
+    // 기준가가 바뀐 봉부터 기간만큼 뒤 봉까지 평균·표준편차가 달라집니다.
+    for (let i = Math.max(windowStart, from); i < windowEnd; i++) {
+      const bar = all[i];
+      this.bbSeries.forEach((series, k) => series.update(Number.isFinite(arrays[k][i]) ? {time: bar.time, value: arrays[k][i]} : {time: bar.time}, bar.time < oldLast));
+    }
+    this.bbFill.update();
+    this.updateBollingerLegend();
+  }
+
+  bollingerTitle() {
+    const s = this.bb.settings;
+    return 'BB ' + s.length + ' ' + s.mult + (s.source === 'close' ? '' : ' ' + BollingerEngine.SOURCE_LABELS[s.source]);
+  }
+
+  updateBollingerLegend(time = null) {
+    const el = this.bbLegend;
+    if (!el) return;
+    const title = this.bollingerTitle();
+    if (el.__title !== title) { el.__title = title; el.querySelector('.panel-title').textContent = title; }
+    const cache = this.bb.cache, index = time === null ? all.length - 1 : lowerBound(all, Number(time));
+    let text = '';
+    if (cache && index >= 0) {
+      const f = v => { if (!Number.isFinite(v)) return '—'; try { return candles.priceFormatter().format(v); } catch { return String(+v.toPrecision(6)); } };
+      text = Number.isFinite(cache.middle[index]) ? f(cache.upper[index]) + ' · ' + f(cache.middle[index]) + ' · ' + f(cache.lower[index]) : '계산 대기';
+    }
+    const values = el.querySelector('.panel-values');
+    if (values.textContent !== text) values.textContent = text;
+  }
+
+  addBollinger() {
+    if (this.bb.active) return;
+    this.restoreMaximized();
+    this.bb.active = true; this.bb.hidden = false;
+    this.bb.cacheBars = null;
+    this.renderBollinger(all.slice(windowStart, windowEnd));
+    this.closeMenus(); this.refresh(); this.save();
+  }
+
+  removeBollinger() {
+    if (!this.bb.active) return;
+    this.bb.active = false;
+    this.renderBollinger([]);
+    this.applyVisibility();
+    this.closeMenus(); this.refresh(); this.save();
+  }
+
+  toggleBollingerHidden() {
+    this.bb.hidden = !this.bb.hidden;
+    this.applyVisibility(); this.bbFill.update();
+    this.closeMenus(); this.refresh(); this.save();
+  }
+
+  buildBollingerLegend() {
+    const row = document.createElement('div');
+    row.className = 'pane-header overlay-legend bb-legend';
+    row.dataset.panelUi = 'true';
+    row.dataset.overlayId = 'bb';
+    const left = document.createElement('div');
+    left.className = 'pane-header-left';
+    const title = document.createElement('button');
+    title.type = 'button'; title.className = 'panel-title'; title.title = '볼린저 밴드 · 더블클릭: 설정';
+    title.ondblclick = () => this.openBollingerSettings();
+    const values = document.createElement('span');
+    values.className = 'panel-values';
+    values.title = '위 밴드 · 중간선 · 아래 밴드';
+    const tools = document.createElement('span');
+    tools.className = 'pane-tools';
+    tools.append(
+      this.button('hide', '볼린저 밴드 숨기기 / 보이기', 'eye', () => this.toggleBollingerHidden()),
+      this.button('settings', '볼린저 밴드 설정', 'gear', () => this.openBollingerSettings()),
+      this.button('remove', '볼린저 밴드 삭제', 'trash', () => this.removeBollinger())
+    );
+    left.append(title, values, tools);
+    row.append(left);
+    for (const type of ['pointerdown', 'dblclick', 'wheel']) row.addEventListener(type, e => e.stopPropagation());
+    this.layer.append(row);
+    this.bbLegend = row;
+    this.updateBollingerLegend();
+  }
+
+  positionBollingerLegend(layout) {
+    const row = this.bbLegend;
+    if (!row) return;
+    const price = this.panels.get('price'), item = layout.find(v => this.panelForPane(chart.panes()[v.index])?.id === 'price');
+    const show = this.bb.active && item && !this.priceCollapsed() && (!this.maximized || this.maximized.id === 'price') && item.height > 70;
+    if (!show) { if (!row.hidden) { row.hidden = true; row.__posSig = null; } return; }
+    const top = item.top + 4 + (this.headers.get('price')?.offsetHeight || 24) + 2 + 'px', width = Math.max(0, chart.timeScale().width() - 12) + 'px', off = this.bb.hidden || !this.isVisible(price);
+    const sig = [top, width, off].join('|');
+    if (row.__posSig === sig && !row.hidden) return;
+    row.__posSig = sig; row.hidden = false; row.style.top = top; row.style.width = width;
+    row.classList.toggle('study-hidden', off);
+    row.querySelector('[data-panel-action="hide"]').setAttribute('aria-pressed', String(off));
+  }
+
+  openBollingerSettings() {
+    this.closeMenus();
+    let dialog = document.getElementById('bbSettingsDialog');
+    if (!dialog) {
+      dialog = document.createElement('dialog');
+      dialog.id = 'bbSettingsDialog';
+      dialog.setAttribute('aria-labelledby', 'bbSettingsTitle');
+      const sources = BollingerEngine.SOURCES.map(v => '<option value="' + v + '">' + BollingerEngine.SOURCE_LABELS[v] + '</option>').join('');
+      dialog.innerHTML = '<div class="settings-heading"><h2 id="bbSettingsTitle">볼린저 밴드 설정</h2><button type="button" data-bb-close aria-label="설정 닫기">×</button></div>'
+        + '<form id="bbSettingsForm" method="dialog"><div class="settings-body">'
+        + '<div class="settings-row"><label for="bbLength">기간</label><input id="bbLength" name="period" type="number" min="2" max="500" step="1" required></div>'
+        + '<div class="settings-row"><label for="bbMult">표준편차 배수</label><input id="bbMult" name="mult" type="number" min="0.1" max="10" step="0.1" required></div>'
+        + '<div class="settings-row"><label for="bbSource">기준 가격</label><select id="bbSource" name="source">' + sources + '</select></div>'
+        + '<div class="settings-row"><label for="bbMiddleColor">중간선 색</label><input id="bbMiddleColor" name="middleColor" type="color"></div>'
+        + '<div class="settings-row"><label for="bbBandColor">위·아래 밴드 색</label><input id="bbBandColor" name="bandColor" type="color"></div>'
+        + '<div class="settings-row"><label for="bbLineWidth">선 굵기</label><select id="bbLineWidth" name="lineWidth"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>'
+        + '<div class="settings-row"><label for="bbFill">밴드 사이 채우기</label><input id="bbFill" name="fill" type="checkbox"></div>'
+        + '<div class="settings-row"><label for="bbFillOpacity">채우기 진하기 (%)</label><input id="bbFillOpacity" name="fillOpacity" type="number" min="0" max="60" step="1"></div>'
+        + '<p class="bb-settings-note">이 차트 칸에만 적용됩니다. 기본값: 기간 20 · 배수 2 · 종가</p>'
+        + '</div><div class="settings-footer"><button type="button" class="secondary" data-bb-default>기본값</button><button type="button" class="secondary" data-bb-close>취소</button><button type="submit">확인</button></div></form>';
+      document.body.append(dialog);
+      const form = dialog.querySelector('form');
+      for (const b of dialog.querySelectorAll('[data-bb-close]')) b.onclick = () => dialog.close();
+      dialog.querySelector('[data-bb-default]').onclick = () => this.fillBollingerForm(form, BollingerEngine.normalize());
+      form.onsubmit = e => {
+        e.preventDefault();
+        if (!form.reportValidity()) return;
+        const el = form.elements;
+        this.bb.settings = BollingerEngine.normalize({length: Number(el.period.value), mult: Number(el.mult.value), source: el.source.value, middleColor: el.middleColor.value, bandColor: el.bandColor.value, lineWidth: Number(el.lineWidth.value), fill: el.fill.checked, fillOpacity: Number(el.fillOpacity.value)});
+        this.bb.cacheBars = null;
+        this.applyBollingerStyle();
+        this.renderBollinger(all.slice(windowStart, windowEnd));
+        dialog.close(); this.refresh(); this.save();
+      };
+    }
+    this.fillBollingerForm(dialog.querySelector('form'), this.bb.settings);
+    dialog.showModal();
+  }
+
+  fillBollingerForm(form, s) {
+    const el = form.elements;
+    el.period.value = s.length; el.mult.value = s.mult; el.source.value = s.source; el.middleColor.value = s.middleColor; el.bandColor.value = s.bandColor; el.lineWidth.value = String(s.lineWidth); el.fill.checked = s.fill; el.fillOpacity.value = s.fillOpacity;
+  }
+
   render(part) {
+    this.renderBollinger(part);
     const p = this.panels.get('rsi');
 
     if (!p.active) {
@@ -1414,6 +1633,7 @@ class StudyPanelManager {
   }
 
   updateLive(rows,previous,from,oldLast){
+    this.updateBollingerLive(from,oldLast);
     const p=this.panels.get('rsi');if(!p.active)return;
     this.ensureCache(previous,from);
     const arrays=[this.cache.rsi,this.cache.ma,this.cache.upper,this.cache.lower];
@@ -1431,6 +1651,7 @@ class StudyPanelManager {
   clearData() {
     this.cache = null;
     this.cacheBars = null;
+    if (this.bb) { this.bb.cache = null; this.bb.cacheBars = null; }
 
     const context = [
       $('exchangeSelect').value,
@@ -1460,6 +1681,7 @@ class StudyPanelManager {
 
   updateLegend(time = null) {
     this.updateFundingLegend();
+    this.updateBollingerLegend(time);
     const p = this.panels.get('rsi');
     const header = this.headers?.get('rsi');
 
@@ -1743,6 +1965,8 @@ class StudyPanelManager {
       return;
     }
 
+    if (!this.bbLegend) this.buildBollingerLegend();
+
     for (const p of this.active()) {
       if (!this.headers.has(p.id)) {
         this.header(p);
@@ -1834,6 +2058,8 @@ class StudyPanelManager {
         h.__posSig = null;
       }
     }
+
+    this.positionBollingerLegend(layout);
   }
 
   openMenu(id, header) {
@@ -1924,6 +2150,22 @@ class StudyPanelManager {
     heading.textContent = '지표 추가 / 관리';
     this.addMenu.append(heading);
 
+    // 분할 화면이면 지금 선택된 칸(코인·타임프레임)에만 추가된다는 것을 알려 줍니다.
+    const cell = globalThis.ChartWorkspace?.embedded ? Number(new URLSearchParams(location.search).get('cell')) : 0;
+    const market = (typeof loadedMarket !== 'undefined' && loadedMarket) || null;
+    if (market && (cell > 0 || document.querySelector('.chart-quad'))) {
+      const target = document.createElement('small');
+      target.className = 'indicator-add-target';
+      target.textContent = '추가할 차트: ' + (cell + 1) + '번 칸 · ' + String(market.symbol || '').replace(/USDT$/i, '') + ' ' + ($('intervalSelect').selectedOptions[0]?.text || market.int);
+      this.addMenu.append(target);
+    }
+
+    const bb = document.createElement('button');
+    bb.textContent = (this.bb.active ? '✓ ' : '＋ ') + '볼린저 밴드' + (this.bb.active ? ' · 추가됨' : ' · 가격 위');
+    bb.disabled = this.bb.active;
+    bb.onclick = () => this.addBollinger();
+    this.addMenu.append(bb);
+
     for (const p of this.panels.values()) {
       if (p.id === 'price') {
         continue;
@@ -1940,7 +2182,7 @@ class StudyPanelManager {
   historySnapshot() {
     const panels = {};
     for (const p of this.panels.values()) panels[p.id] = {active: Boolean(p.active), hidden: Boolean(p.hidden)};
-    return JSON.stringify({order: this.order.filter(id => this.panels.get(id)?.active), panels, rsi: this.settings});
+    return JSON.stringify({order: this.order.filter(id => this.panels.get(id)?.active), panels, rsi: this.settings, bb: {active: this.bb.active, hidden: this.bb.hidden, settings: this.bb.settings}});
   }
 
   recordHistory() {
@@ -1993,6 +2235,14 @@ class StudyPanelManager {
         this.order = [...new Set([...state.order.filter(id => this.panels.get(id)?.active), ...this.order.filter(id => this.panels.get(id)?.active)])];
         this.applyOrder();
       }
+      if (state.bb) {
+        const nextSettings = BollingerEngine.normalize(state.bb.settings), styleChanged = JSON.stringify(nextSettings) !== JSON.stringify(this.bb.settings);
+        const changed = styleChanged || Boolean(state.bb.active) !== this.bb.active || Boolean(state.bb.hidden) !== this.bb.hidden;
+        if (changed) {
+          this.bb.settings = nextSettings; this.bb.active = Boolean(state.bb.active); this.bb.hidden = Boolean(state.bb.hidden); this.bb.cacheBars = null;
+          this.applyBollingerStyle(); this.renderBollinger(this.bb.active ? all.slice(windowStart, windowEnd) : []); this.applyVisibility();
+        }
+      }
       this.refresh();
       this.save();
     } finally {
@@ -2026,7 +2276,8 @@ class StudyPanelManager {
           calendarVersion: 1,
           order: this.order,
           panels,
-          rsi: this.settings
+          rsi: this.settings,
+          bb: {active: this.bb.active, hidden: this.bb.hidden, settings: this.bb.settings}
         })
       );
     } catch {}

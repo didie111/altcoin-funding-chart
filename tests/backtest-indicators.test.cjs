@@ -2,12 +2,12 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),I=require('../backtest-indicators.js'),E=require('../backtest-engine.js');
 test('기본 지표는 음펀비 + RSI 이고 준비된 지표만 선택됩니다',()=>{
  assert.equal(I.DEFAULT,'funding_rsi');
- assert.deepEqual(I.list.filter(i=>i.ready).map(i=>i.id),['funding_rsi','rsi','divergence']);
+ assert.deepEqual(I.list.filter(i=>i.ready).map(i=>i.id),['funding_rsi','rsi','divergence','bollinger']);
  assert.equal(I.list[0].id,'funding_rsi');
 });
 test('저장값이 없거나 준비 안 된 지표면 기본 지표로 되돌립니다',()=>{
  assert.equal(I.resolve(undefined),'funding_rsi');
- assert.equal(I.resolve('rsi'),'rsi');assert.equal(I.resolve('bollinger'),'funding_rsi');
+ assert.equal(I.resolve('rsi'),'rsi');assert.equal(I.resolve('bollinger'),'bollinger');assert.equal(I.resolve('ma_cross'),'funding_rsi');
  assert.equal(I.resolve('없는지표'),'funding_rsi');
  assert.equal(I.resolve('funding_rsi'),'funding_rsi');
 });

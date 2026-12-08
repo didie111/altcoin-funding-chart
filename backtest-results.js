@@ -11,6 +11,8 @@
   if(normalized.indicator==='rsi')values.push(['indicator',normalized.indicator]);
   // 다이버전스 지표는 전용 설정(div*, support*)까지 결과 구분 키에 넣는다.
   if(normalized.indicator==='divergence'){values.push(['indicator',normalized.indicator]);for(const key of Object.keys(normalized).filter(k=>/^(div|support)[A-Z]/.test(k)).sort())values.push([key,normalized[key]]);}
+  // 볼린저 밴드 지표는 전용 설정(bbPeriod·bbMult·bbSource)까지 결과 구분 키에 넣는다.
+  if(normalized.indicator==='bollinger'){values.push(['indicator',normalized.indicator]);for(const key of ['bbMult','bbPeriod','bbSource'])values.push([key,normalized[key]]);}
   return values;
  }
  // The engine gives 0 and 1 the same single entry. Preserve both legacy file keys.

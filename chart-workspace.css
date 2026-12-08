@@ -356,3 +356,14 @@ html[data-theme="light"] #drawingHistoryControls :is(#drawingUndo,#drawingRedo):
  html.chart-embedded:not(.chart-touch-overview) #drawingHistoryControls #drawingUndo,html:not(.chart-touch-overview) .chart-quad #drawingHistoryControls #drawingUndo{left:44px}
  html.chart-embedded:not(.chart-touch-overview) #drawingHistoryControls #drawingRedo,html:not(.chart-touch-overview) .chart-quad #drawingHistoryControls #drawingRedo{left:73px}
 }
+
+/* 볼린저 밴드 줄: 가격 패널 이름 바로 아래(트레이딩뷰처럼 겹쳐 그린 지표 줄) */
+.chart-has-symbol .bb-legend{margin-top:28px}
+.bb-legend .panel-values{color:#93c5fd}
+.bb-legend .panel-title{max-width:140px}
+.indicator-add-menu .indicator-add-target{display:block;margin:2px 0 6px;padding:4px 6px;border-radius:5px;background:#1e3a8a55;color:#bfdbfe;font-size:11px;line-height:1.35}
+.bb-settings-note{margin:6px 0 0;color:#94a3b8;font-size:12px}
+html[data-theme="light"] .bb-legend .panel-values{color:#1d4ed8}
+html[data-theme="light"] .indicator-add-menu .indicator-add-target{background:#dbeafe;color:#1e3a8a}
+/* 좁은 분할 칸: 볼린저 밴드 줄은 버튼이 3개뿐이라 삭제 버튼도 늘 보이게 (이름은 짧게) */
+@container (max-width:260px){.chart-touch-overview .pane-header.bb-legend [data-panel-action="remove"]{display:flex!important}.chart-touch-overview .bb-legend .panel-title{max-width:64px}}

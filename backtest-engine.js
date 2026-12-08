@@ -1,6 +1,6 @@
 (function(root,factory){
- 'use strict';if(typeof module==='object'&&module.exports){const tf=require('./timeframes.js');globalThis.TimeframeEngine??=tf;module.exports=factory(require('./indicators.js'),tf,require('./funding.js'),require('./backtest-bars.js'));}else root.BacktestEngine=factory(RsiEngine,TimeframeEngine,FundingEngine,root.BacktestBars);
-})(typeof globalThis!=='undefined'?globalThis:this,function(RSI,T,F,B){
+ 'use strict';if(typeof module==='object'&&module.exports){const tf=require('./timeframes.js');globalThis.TimeframeEngine??=tf;module.exports=factory(require('./indicators.js'),tf,require('./funding.js'),require('./backtest-bars.js'),require('./bollinger.js'));}else root.BacktestEngine=factory(RsiEngine,TimeframeEngine,FundingEngine,root.BacktestBars,root.BollingerEngine);
+})(typeof globalThis!=='undefined'?globalThis:this,function(RSI,T,F,B,BB){
  'use strict';
  const defaultStrategyConfig=Object.freeze({timeframe:'5m',fundingIntervalHours:1,fundingIntervalBasis:'known',minFundingRate:-.5,maxFundingRate:null,fundingWindowSeconds:3600,fundingTransitionLookbackSeconds:3600,oneEntryPerFunding:false,entryCooldownBars:0,requireFreshFundingAfterCooldown:true,rsiPeriod:14,rsiOversold:30,rsiSource:'close',entryTrigger:'rsi_cross_up',splitCount:5,splitTrigger:'rsi_cross_up',splitStepPct:1,dcaMethod:'equal',stopLossMode:'immediate',exitType:'tp_sl',takeProfitPct:2,stopLossPct:3,rsiExitLevel:50,maxHoldBars:300,feePct:.05,slippagePct:.03,includeFundingPayment:true,initialCapital:10000,allocationPerTradePct:100,positionSizing:'budget',firstEntryAmount:10});
  const reasons=Object.freeze({TAKE_PROFIT:'TP · 익절',STOP_LOSS:'SL · 손절',RSI_REBOUND:'RSI 청산',SETTLE_EXIT:'정산 후 청산',TIMEOUT:'보유 기간 종료',END_OF_TEST:'테스트 기간 종료',DATA_GAP:'데이터 공백 전 종료',BEARISH_DIVERGENCE:'하락 다이버전스 청산'});
@@ -8,6 +8,8 @@
  // ===== 다이버전스 지표 (지표 선택: divergence) =====
  // 4시간·일·주·월봉 전용. 상승 다이버전스(진입 신호) + 하락 다이버전스(롱 청산 신호). 신호 위치는 차트의 RSI Div 지표 Bull/Bear 와 같다.
  // 상승 다이버전스는 "지지 확인"(신호보다 큰 주기 캔들)을 통과해야만 신호가 된다(지지 없는 낭떠러지 구간은 제외).
+ // 볼린저 밴드 지표 전용 설정(이 지표를 고를 때만 설정 객체에 키가 생깁니다). 차트의 볼린저 밴드 기본값과 같습니다.
+ const bollingerDefaults=Object.freeze({bbPeriod:20,bbMult:2,bbSource:'close'});
  const divergenceDefaults=Object.freeze({divPivot:5,divMinGap:5,divMaxGap:60,divMode:'both',divMinRsiDiff:0,divWickRatio:.3,divBearishExit:true,divConfirm:'off',supportBars:150,supportExcludeRecent:10,supportZonePct:3,supportMinBars:10,supportMinVolRatio:1,supportGradeMin:'normal',supportBoxMinBars:20,supportBoxMaxRangePct:15,supportBoxPumpPct:20});
  const divergenceTimeframes=Object.freeze(['4h','1d','1w','1M']);
  // 지지는 신호 주기보다 한 단계 큰 주기(4시간→일, 일→주, 주→월)로 본다. 월봉은 자기 자신.
@@ -113,9 +115,15 @@
   for(const [key,choices]of Object.entries({fundingIntervalBasis:['known','chart'],entryTrigger:['rsi_cross_up','rsi_oversold'],splitTrigger:['rsi_cross_up','rsi_cross_up_1m','rsi_oversold','step_pct','bar'],dcaMethod:['equal','martingale','cumulative'],stopLossMode:['immediate','after_all_dca'],exitType:['tp_sl','rsi_rebound','settle_exit','composite'],positionSizing:['budget','first_entry'],rsiSource:['close','open','high','low','hl2','hlc3','ohlc4','hlcc4']}))if(!choices.includes(c[key]))throw Error(key+' 옵션이 올바르지 않습니다.');
   c.includeFundingPayment=c.includeFundingPayment!==false;
   // 지표: 'funding_rsi'(음펀비 + RSI, 기본) 또는 'rsi'(RSI 단독). 지표는 합치지 않고 하나만 쓴다.
-  if(c.indicator!==undefined&&!['funding_rsi','rsi','divergence'].includes(c.indicator))throw Error('indicator 옵션이 올바르지 않습니다.');
+  if(c.indicator!==undefined&&!['funding_rsi','rsi','divergence','bollinger'].includes(c.indicator))throw Error('indicator 옵션이 올바르지 않습니다.');
   // 기본 지표는 키를 만들지 않아 이전 결과·백업의 설정 객체와 그대로 같다.
-  if(c.indicator==='rsi'||c.indicator==='divergence'){}else delete c.indicator;
+  if(c.indicator==='rsi'||c.indicator==='divergence'||c.indicator==='bollinger'){}else delete c.indicator;
+  if(c.indicator==='bollinger'){
+   // 볼린저 밴드: 완성 봉 종가가 아래 밴드 밖(아래)에 있다가 다시 밴드 안으로 마감하면 다음 봉 시가에 첫 진입.
+   for(const [key,value]of Object.entries(bollingerDefaults))if(c[key]===undefined)c[key]=value;
+   number('bbPeriod',2,500,true);number('bbMult',.1,10);
+   if(!['close','open','high','low','hl2','hlc3','ohlc4'].includes(c.bbSource))throw Error('bbSource 옵션이 올바르지 않습니다.');
+  }else for(const key of Object.keys(bollingerDefaults))delete c[key];
   if(c.indicator==='divergence'){
    // 다이버전스 전용 설정은 이 지표를 고를 때만 키가 생긴다.
    for(const [key,value]of Object.entries(divergenceDefaults))if(c[key]===undefined)c[key]=value;
@@ -254,12 +262,24 @@
   }
   const data={bars,signalBars,rsi,minuteRsi,mtf,rangeStart,rangeEnd,executionTimeframe:mtf?'1m':c.timeframe};context.prepared?.set(key,data);return data;
  }
+ // 테스트 주기의 완성 봉으로 볼린저 밴드를 계산합니다(차트와 같은 BollingerEngine). 데이터 공백이 있으면 창을 새로 시작합니다.
+ function computeBollinger(bars,c){
+  const engine=BB||(typeof BollingerEngine!=='undefined'?BollingerEngine:null);if(!engine)throw Error('볼린저 밴드 계산 모듈을 불러오지 못했습니다.');
+  const scratch={},count=Number.isSafeInteger(bars?.length)?bars.length:0;
+  const times=new Float64Array(count),closes=new Float64Array(count),values=new Float64Array(count);
+  for(let i=0;i<count;i++){const bar=B.get(bars,i,scratch);times[i]=bar.time;closes[i]=bar.close;values[i]=engine.price(bar,c.bbSource);}
+  const band=engine.calculate(count,i=>values[i],{length:c.bbPeriod,mult:c.bbMult},i=>T.end(times[i-1],c.timeframe)<times[i]);
+  return {lower:band.lower,middle:band.middle,upper:band.upper,
+   // 직전 완성 봉 종가 < 직전 아래 밴드, 이번 완성 봉 종가 ≥ 이번 아래 밴드 → 밴드 안으로 복귀.
+   reentry(i){if(!(i>0)||i>=count)return null;const lo=band.lower[i],plo=band.lower[i-1];if(!Number.isFinite(lo)||!Number.isFinite(plo)||T.end(times[i-1],c.timeframe)<times[i])return null;return closes[i-1]<plo&&closes[i]>=lo?{lower:lo,previousLower:plo,close:closes[i],previousClose:closes[i-1],middle:band.middle[i],upper:band.upper[i]}:null;}};
+ }
  function runBacktest(candles,fundingRecords,options={},context={}){
   const c=normalizeConfig(options),data=prepareExecution(candles,c,context),{bars,signalBars,rsi,minuteRsi,mtf,executionTimeframe}=data;
   const records=normalizeFunding(fundingRecords),weights=getStepWeights(c.splitCount,c.dcaMethod,c.dcaMultipliers),weightSum=weights.reduce((a,b)=>a+b,0),splitCount=weights.length;
-  const noFunding=c.indicator==='rsi'||c.indicator==='divergence',sp=c.indicator==='divergence'?supportPlan(c):null,supportBars=sp?(context.supportCandles?.length?context.supportCandles:sp.timeframe===c.timeframe?signalBars:null):null;
+  const noFunding=c.indicator==='rsi'||c.indicator==='divergence'||c.indicator==='bollinger',sp=c.indicator==='divergence'?supportPlan(c):null,supportBars=sp?(context.supportCandles?.length?context.supportCandles:sp.timeframe===c.timeframe?signalBars:null):null;
   if(sp&&!supportBars&&(c.supportMinBars>0||c.supportGradeMin==='box'))throw Object.assign(Error('지지 확인용 '+sp.timeframe+' 캔들 데이터가 없습니다. 지지 확인에는 신호 주기보다 큰 주기의 데이터가 필요합니다.'),{code:'SUPPORT_MISSING'});
   const divergence=sp?computeDivergence(signalBars,rsi,c,data.rangeStart,data.rangeEnd,{bars:supportBars,timeframe:sp.timeframe}):null;
+  const bands=c.indicator==='bollinger'?computeBollinger(signalBars,c):null;
   const divDetails=d=>({rsi:d.rsi2,previousRsi:d.rsi1,low:d.low2,previousLow:d.low1,wickRatio:d.wickRatio,pivotTime:B.time(signalBars,d.p),previousPivotTime:B.time(signalBars,d.p1),supportGrade:d.grade,supportStayBars:d.stay,supportVolRatio:d.volRatio,supportTimeframe:supportTimeframes[c.timeframe],supportZoneLow:d.zLow,supportZoneHigh:d.zHigh,...(d.box?{supportBoxLow:d.box.low,supportBoxHigh:d.box.high,supportBoxFrom:d.box.from,supportBoxTo:d.box.to,supportBoxBars:d.box.bars}:{})});
   const trades=[],signals=[],equityCurve=[],warnings={ambiguousBars:0,fundingPriceEstimates:0,fundingTimingAmbiguities:0,dataGaps:0,skippedInsufficientCapital:0};
   const from=data.rangeStart,to=data.rangeEnd,fee=c.feePct/100,slip=c.slippagePct/100;
@@ -333,7 +353,7 @@
    }
    settle(end,bar,false); // Only positions that survived the bar can receive intrabar settlements.
    if(c.entryCooldownBars>0&&checkpoint>lastEntrySignalIndex&&checkpoint-lastEntrySignalIndex<=c.entryCooldownBars)lastCooldownClose=end;
-   const entryRsi=rsi[checkpoint],entryPrev=rsi[checkpoint-1],entryDiv=divergence&&signalBar?divergence.bull[checkpoint]:null,entryTrigger=divergence?Boolean(entryDiv):signalBar&&(c.entryTrigger==='rsi_cross_up'?Number.isFinite(entryPrev)&&entryPrev<=c.rsiOversold&&entryRsi>c.rsiOversold:Number.isFinite(entryRsi)&&entryRsi<=c.rsiOversold);
+   const entryRsi=rsi[checkpoint],entryPrev=rsi[checkpoint-1],entryDiv=divergence&&signalBar?divergence.bull[checkpoint]:null,entryBand=bands&&signalBar?bands.reentry(checkpoint):null,entryTrigger=bands?Boolean(entryBand):divergence?Boolean(entryDiv):signalBar&&(c.entryTrigger==='rsi_cross_up'?Number.isFinite(entryPrev)&&entryPrev<=c.rsiOversold&&entryRsi>c.rsiOversold:Number.isFinite(entryRsi)&&entryRsi<=c.rsiOversold);
    let entrySession=null;
    if(entryTrigger){
     diagnostics.rsiSignals++;const rateWindow=fundingSessionAt(rateSessions,end),matched=fundingSessionAt(fundingSessions,end),interval=knownFunding(intervals,end),negative=rateWindow?.rawRecord??knownFunding(negativeRecords,end);
@@ -341,7 +361,7 @@
     // Suppressed signals do not extend the wait or consume a new settlement.
     const rsiOnly=noFunding,reason=rsiOnly?(pos?'position':capital<=0?'capital':'match'):pos?'position':!rateWindow?'funding_window':!matched?'funding_cycle':c.entryCooldownBars>0&&checkpoint-lastEntrySignalIndex<=c.entryCooldownBars?'entry_cooldown':c.entryCooldownBars>0&&c.requireFreshFundingAfterCooldown&&matched.settleTime<lastCooldownClose?'funding_before_cooldown':c.oneEntryPerFunding&&matched.settleTime<=lastUsedFundingTime?'funding_reuse':capital<=0?'capital':'match';
     if(reason==='match'){entrySession=rsiOnly?{settleTime:end,rate:null,intervalHours:null}:matched;diagnostics.entrySignals++;}else diagnostics.rejected[reason]++;
-    if(!context.summaryOnly){diagnostics.samples.push({time:end,rsi:entryRsi,previousRsi:Number.isFinite(entryPrev)?entryPrev:null,reason,intervalHours:interval?.hours??null,intervalSource:interval?.source??'unknown',fundingTime:negative?.time??null,fundingRate:negative?.rate??null,validUntil:matched?.transitionTime?matched.validUntil:negative?negative.time+(c.fundingWindowSeconds||negative.intervalHours*3600||0):null,...(matched?.transitionTime?{transitionTime:matched.transitionTime}:{})});if(diagnostics.samples.length>30)diagnostics.samples.shift();}
+    if(!context.summaryOnly){diagnostics.samples.push({time:end,...(entryBand?{bbLower:entryBand.lower,bbPreviousLower:entryBand.previousLower,close:entryBand.close,previousClose:entryBand.previousClose}:{}),rsi:entryRsi,previousRsi:Number.isFinite(entryPrev)?entryPrev:null,reason,intervalHours:interval?.hours??null,intervalSource:interval?.source??'unknown',fundingTime:negative?.time??null,fundingRate:negative?.rate??null,validUntil:matched?.transitionTime?matched.validUntil:negative?negative.time+(c.fundingWindowSeconds||negative.intervalHours*3600||0):null,...(matched?.transitionTime?{transitionTime:matched.transitionTime}:{})});if(diagnostics.samples.length>30)diagnostics.samples.shift();}
    }
    if(pos){
     const r=rsi[checkpoint],prev=rsi[checkpoint-1],cross=Number.isFinite(prev)&&prev<=c.rsiOversold&&r>c.rsiOversold,minuteCross=Number.isFinite(minuteRsi[i-1])&&minuteRsi[i-1]<=c.rsiOversold&&minuteRsi[i]>c.rsiOversold,kind=c.splitTrigger;
@@ -360,7 +380,7 @@
     }
     equity(capital-pos.totalCost+pos.totalQty*bar.close*(1-slip)*(1-fee)+pos.fundingEarned,bar.time);
    }else{
-    if(entrySession)pending={kind:'entry',signalIndex:checkpoint,signal:entryDiv?entrySignal(entryDiv.kind,signalBar,end,c.timeframe,divDetails(entryDiv)):entrySignal(c.entryTrigger,signalBar,end,c.timeframe,{threshold:c.rsiOversold,rsi:entryRsi,previousRsi:entryPrev??null}),fundingCondition:noFunding?undefined:{signalTime:end,settleTime:entrySession.settleTime,rate:entrySession.rate,intervalHours:entrySession.intervalHours,intervalSource:entrySession.intervalSource,validUntil:entrySession.validUntil,...(entrySession.transitionTime?{transitionTime:entrySession.transitionTime}:{})}};
+    if(entrySession)pending={kind:'entry',signalIndex:checkpoint,signal:entryBand?entrySignal('bb_reentry',signalBar,end,c.timeframe,entryBand):entryDiv?entrySignal(entryDiv.kind,signalBar,end,c.timeframe,divDetails(entryDiv)):entrySignal(c.entryTrigger,signalBar,end,c.timeframe,{threshold:c.rsiOversold,rsi:entryRsi,previousRsi:entryPrev??null}),fundingCondition:noFunding?undefined:{signalTime:end,settleTime:entrySession.settleTime,rate:entrySession.rate,intervalHours:entrySession.intervalHours,intervalSource:entrySession.intervalSource,validUntil:entrySession.validUntil,...(entrySession.transitionTime?{transitionTime:entrySession.transitionTime}:{})}};
    }
   }
   if(pos&&lastIndex>=0){const last=B.get(bars,lastIndex,previousBar);close(last,last.close,'END_OF_TEST');}
@@ -385,5 +405,5 @@
   return {totalEvaluated:tested,eligibleEvaluated:combinations.length,bestWinRate:best('winRatePct'),bestProfitFactor:best('profitFactor'),bestTotalReturn:best('totalReturnPct'),bestBalanced:[...combinations].sort((a,b)=>b.score-a.score)[0]||null,topRankings:combinations.sort((a,b)=>b.score-a.score).slice(0,20)};
  }
  function signalLabel(signal){if(signal.type==='BUY_INITIAL')return 'BUY 1';if(signal.type==='DCA_BUY')return 'DCA '+signal.step;return reasons[signal.reason]||'청산';}
- return {defaultStrategyConfig,divergenceDefaults,divergenceTimeframes,supportTimeframes,supportPlan,normalizeConfig,getStepWeights,getAllocationPlan,normalizeFunding,identifyFundingSessions,fundingSessionAt,computeRSI,runBacktest,runAllTimeframes,optimizeStrategy,signalLabel,reasons};
+ return {defaultStrategyConfig,divergenceDefaults,bollingerDefaults,divergenceTimeframes,supportTimeframes,supportPlan,normalizeConfig,getStepWeights,getAllocationPlan,normalizeFunding,identifyFundingSessions,fundingSessionAt,computeRSI,runBacktest,runAllTimeframes,optimizeStrategy,signalLabel,reasons};
 });

@@ -1,0 +1,32 @@
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('fs');const path=require('path');const vm=require('vm');
+const source=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+function load(){const start=source.indexOf('function clampAutoscaleMargins(');const end=source.indexOf('// indicators.js(StudyPanelManager)');assert.ok(start>0&&end>start);
+ const context={};vm.createContext(context);vm.runInContext(source.slice(start,end).replace(/\(\(\)=>\{const proto=[\s\S]*$/,''),context);return context.clampAutoscaleMargins;}
+const series=(height,top=.2,bottom=.1)=>({getPane:()=>({getHeight:()=>height}),priceScale:()=>({options:()=>({scaleMargins:{top,bottom}})})});
+test('marker margins stay unchanged when the pane is tall enough',()=>{const clamp=load();const info={priceRange:null,margins:{above:24,below:24}};assert.equal(clamp(series(300),info),info);});
+test('marker margins shrink on a squeezed pane so the price scale never flips',()=>{const clamp=load();
+ for(const height of [120,60,30,8,0]){const out=clamp(series(height),{priceRange:null,margins:{above:40,below:30}});const usable=height*(1-.3);
+  assert.ok(out.margins.above+out.margins.below<=usable*.5+1e-9,`height ${height}`);assert.ok(usable-out.margins.above-out.margins.below>=0);
+  if(height>0)assert.ok(Math.abs(out.margins.above/out.margins.below-40/30)<1e-9);}});
+test('infos without margins pass through untouched',()=>{const clamp=load();const info={priceRange:{minValue:1,maxValue:2}};assert.equal(clamp(series(10),info),info);assert.equal(clamp(series(10),null),null);});
+test('the guard wraps every primitive attached to any series',()=>{assert.match(source,/proto\.attachPrimitive=function\(primitive\)/);assert.ok(source.indexOf('proto.__marginGuard=true')<source.indexOf('LC.createSeriesMarkers('));});
+test('touch users pin the bottom-pane navigation with a single tap instead of a long press',()=>{
+ assert.match(source,/hoveredPaneIndex===bottomPane\.index \|\| navTouchPinned/);
+ assert.match(source,/e\.pointerType==='touch'\|\|e\.pointerType==='pen'/);
+ const css=fs.readFileSync(path.join(__dirname,'..','chart-workspace.css'),'utf8');
+ assert.match(css,/\.chart-touch-device #chartNavigation button\{width:32px/);assert.match(css,/\.chart-touch-overview #chartNavigation button\{width:22px/);});
+test('timeframe changes join undo/redo in the order they happened',()=>{
+ assert.match(source,/globalThis\.timeframeUndo\?\.record\(loadedMarket\)/);assert.match(source,/history:\(\)=>chartHistory/);
+ const start=source.indexOf('var timeframeUndo=');const end=source.indexOf('// 지표 패널 매니저 (indicators.js)');let clock=0;const loads=[];
+ const context={globalThis:{DrawingEngine:{stamp:()=>++clock}},duration:{'1m':60,'3m':180,'4h':14400},loadData:o=>{loads.push(o.timeframe);return Promise.resolve();},status(){},$:()=>({options:[]}),studyPanels:null,chartDrawings:null};
+ vm.createContext(context);vm.runInContext(source.slice(start,end)+';globalThis.T=timeframeUndo;globalThis.H=chartHistory;',context);
+ const T=context.globalThis.T,H=context.globalThis.H,m=int=>({ex:'BINANCE',symbol:'BTC',int});
+ T.record(m('4h'));T.record(m('1m'));T.record(m('3m'));assert.equal(T.past.length,2);
+ assert.ok(H.canUndo());H.undo();assert.deepEqual(loads,['1m']);T.record(m('1m'));assert.equal(T.past.length,1,'applying an undo must not record a new step');
+ H.undo();T.record(m('4h'));assert.deepEqual(loads,['1m','4h']);assert.ok(!H.canUndo());H.redo();T.record(m('1m'));assert.deepEqual(loads,['1m','4h','1m']);
+ T.record({ex:'BINANCE',symbol:'ETH',int:'5m'});assert.equal(T.past.length,1,'switching coins is not a timeframe step');});
+test('pressing the tool in use again turns it off (toolbar, favorites, split cells)',()=>{
+ const d=fs.readFileSync(path.join(__dirname,'..','chart-drawings.js'),'utf8');
+ assert.match(d,/toggleTool\(id\)\{if\(E\.catalog\[id\]&&this\.tool===id&&!\['cross','pointer'\]\.includes\(id\)\)\{this\.setTool\('cross'\)/);
+ assert.match(d,/\(\)=>this\.toggleTool\(this\.activeGroup\.get\(group\)\)/);assert.match(d,/if\(!this\.api\.drawOnActive\?\.\(id\)\)this\.toggleTool\(id\)/);
+ assert.match(source,/drawingTool:id=>chartDrawings\.toggleTool\(id\)/);});

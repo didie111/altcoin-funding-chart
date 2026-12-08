@@ -711,7 +711,9 @@ function placeLegendToggle() {
   if (legendToggle.hidden) return;
   const top = Math.min(...layout.map(p => p.top));
   const symbolOffset = !chartIdentityControls.hidden && pricePane()?.top === top ? 28 : 0;
-  setStyle(legendToggle, 'top', top + symbolOffset + (legendCollapsed ? 5 : 32) + 'px');
+  // 볼린저 밴드 줄(가격 패널 이름 아래)이 있으면 접기 버튼을 그 아래로 내립니다.
+  const overlayRows = !legendCollapsed && pricePane()?.top === top && studyPanels?.bbLegend && !studyPanels.bbLegend.hidden ? 27 : 0;
+  setStyle(legendToggle, 'top', top + symbolOffset + (legendCollapsed ? 5 : 32) + overlayRows + 'px');
 }
 legendToggle.onclick = e => {
   e.stopPropagation();
