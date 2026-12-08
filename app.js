@@ -334,7 +334,21 @@ const date=t=>fullFmt.format(new Date(t*1000));
 const status=(s,error=false)=>{$('status-msg').textContent=s;$('status-msg').classList.toggle('error',error);globalThis.ChartWorkspace?.reportStatus(s,error);};
 function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw();});}
 // [최적화] draw 한 번 안에서 getPaneLayout()이 6번 넘게 불리며 매번 getBoundingClientRect(강제 리플로우)를 했음 -> 1회로 축소
-function draw(){paneLayoutCache=computePaneLayout();const hover=updatePaneHover();try{drawInner();placeCursorPrice(hover);}finally{paneLayoutCache=null;}}
+// [가격축 뒤집힘 복구] 가격축을 직접 확대·이동해 "수동" 상태가 되면 라이브러리가 마지막 자동 계산 때의 마커 여백(px)을 그대로 씁니다.
+// 그 뒤 분할 화면·구분선·창 크기 때문에 패널이 낮아지면 여백이 패널보다 커져 차트가 위아래로 뒤집혀 그려졌습니다(전체화면에서는 정상).
+// 매 그리기 전에 뒤집힘을 확인하고, 여백을 지금 높이로 다시 계산한 뒤 보고 있던 가격 범위는 그대로 돌려 놓습니다.
+// 라이브러리는 자동 계산을 다음 화면 그리기 때 하므로, 수동 범위는 한 번 자동으로 다시 계산한 다음 그리기에서 되돌립니다.
+const invertedScaleRestore=new Map(),invertedScaleRepairedAt=new WeakMap();
+function repairInvertedScales(){
+ for(const [series,range] of invertedScaleRestore){invertedScaleRestore.delete(series);try{series.priceScale().setVisibleRange(range);}catch{}}
+ for(const pane of chart.panes()){const series=pane.getSeries().find(s=>s.options().visible!==false);if(!series)continue;const scale=series.priceScale(),o=scale.options();
+  if(o.invertScale||o.mode===LC.PriceScaleMode.Logarithmic)continue;const r=scale.getVisibleRange();if(!r||!(r.to>r.from))continue;
+  const top=series.priceToCoordinate(r.to),bottom=series.priceToCoordinate(r.from);if(top===null||bottom===null||top<=bottom+.5)continue;
+  // 방금 복구했는데 또 뒤집히면(다른 원인) 수동 범위를 되돌리지 않고 자동 범위로 둡니다(무한 반복 방지).
+  const now=performance.now(),again=now-(invertedScaleRepairedAt.get(series)||-1e9)<400;invertedScaleRepairedAt.set(series,now);
+  if(!o.autoScale&&!again)invertedScaleRestore.set(series,{from:r.from,to:r.to});scale.applyOptions({autoScale:true});schedule();}
+}
+function draw(){try{repairInvertedScales();}catch{}paneLayoutCache=computePaneLayout();const hover=updatePaneHover();try{drawInner();placeCursorPrice(hover);}finally{paneLayoutCache=null;}}
 // 변경 없는 스타일은 다시 쓰지 않아 불필요한 스타일 재계산을 막음
 function setStyle(el,k,v){const c=el._st||(el._st={});if(c[k]!==v){c[k]=v;el.style[k]=v;}}
 function drawInner(){const w=$('unified-chart').clientWidth,h=$('unified-chart').clientHeight,dpr=devicePixelRatio||1,plotWidth=chart.timeScale().width();

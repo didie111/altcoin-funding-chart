@@ -30,3 +30,7 @@ test('pressing the tool in use again turns it off (toolbar, favorites, split cel
  assert.match(d,/toggleTool\(id\)\{if\(E\.catalog\[id\]&&this\.tool===id&&!\['cross','pointer'\]\.includes\(id\)\)\{this\.setTool\('cross'\)/);
  assert.match(d,/\(\)=>this\.toggleTool\(this\.activeGroup\.get\(group\)\)/);assert.match(d,/if\(!this\.api\.drawOnActive\?\.\(id\)\)this\.toggleTool\(id\)/);
  assert.match(source,/drawingTool:id=>chartDrawings\.toggleTool\(id\)/);});
+test('an inverted price scale is repaired every frame while keeping the manual range',()=>{
+ assert.match(source,/function draw\(\)\{try\{repairInvertedScales\(\);\}catch\{\}/);
+ assert.match(source,/if\(!o\.autoScale&&!again\)invertedScaleRestore\.set\(series,\{from:r\.from,to:r\.to\}\);scale\.applyOptions\(\{autoScale:true\}\)/);
+ assert.match(source,/for\(const \[series,range\] of invertedScaleRestore\)\{invertedScaleRestore\.delete\(series\);try\{series\.priceScale\(\)\.setVisibleRange\(range\)/);});
