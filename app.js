@@ -25,6 +25,15 @@ if(globalThis.ChartTheme){chart.applyOptions(ChartTheme.chartOptions());ChartThe
 // 휴대폰 가격축은 펀딩비 소수 4자리, 정산 주기 'h' 표기로 글자를 줄여 축 폭을 좁힙니다.
 var compactAxisLabels=false;
 const candles=chart.addSeries(LC.CandlestickSeries,{upColor:'#22c55e',downColor:'#ef4444',borderVisible:false,lastValueVisible:false,wickUpColor:'#22c55e',wickDownColor:'#ef4444',priceFormat:{type:'price',precision:8,minMove:0.00000001}},0);
+// [구분선 줄일 때 차트 뒤집힘 방지] 마커(신호 화살표 등)는 가격축 위아래에 px 여백을 요구합니다.
+// 구분선으로 패널을 아주 낮게 줄이면 이 여백 합이 패널 높이보다 커져 라이브러리가 가격축을 위아래로 뒤집어 그렸습니다.
+// 모든 시리즈에 붙는 플러그인의 여백을 "사용 가능한 높이의 절반"까지만 허용해 캔들이 항상 바로 서 있게 합니다.
+function clampAutoscaleMargins(series,info){const m=info&&info.margins;if(!m)return info;let height=0,top=0,bottom=0;
+ try{height=series.getPane().getHeight();const sm=series.priceScale().options().scaleMargins||{};top=sm.top||0;bottom=sm.bottom||0;}catch{return info;}
+ const above=Math.max(0,m.above||0),below=Math.max(0,m.below||0),total=above+below,room=Math.max(0,height*(1-top-bottom))*.5;
+ if(!(total>room))return info;const k=total>0?room/total:0;return {...info,margins:{above:above*k,below:below*k}};}
+(()=>{const proto=Object.getPrototypeOf(candles);if(!proto||proto.__marginGuard||typeof proto.attachPrimitive!=='function')return;const attach=proto.attachPrimitive;proto.__marginGuard=true;
+ proto.attachPrimitive=function(primitive){const series=this;if(primitive&&typeof primitive.autoscaleInfo==='function'&&!primitive.__marginGuard){const original=primitive.autoscaleInfo;primitive.__marginGuard=true;primitive.autoscaleInfo=function(...args){return clampAutoscaleMargins(series,original.apply(this,args));};}return attach.call(this,primitive);};})();
 // indicators.js(StudyPanelManager)가 패널 삭제/재추가 시 아래 변수들을 다시 대입하므로 let 이어야 합니다.
 let volume=chart.addSeries(LC.HistogramSeries,{priceFormat:{type:'volume'},lastValueVisible:false},1);
 let funding=chart.addSeries(LC.HistogramSeries,{priceFormat:{type:'custom',minMove:0.000001,formatter:v=>ChartData.fundingPercent(v,compactAxisLabels?4:6)},lastValueVisible:false},2);
