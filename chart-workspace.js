@@ -92,6 +92,7 @@
   function refreshPresentation(){
    const touch=isTouch(),overview=touch&&(embedded||mode>1)&&maximized<0,pageScroll=touch&&!workspaceFullscreen;
    doc.documentElement.classList.toggle('chart-touch-device',touch);
+   doc.documentElement.classList.toggle('chart-workspace-fullscreen',workspaceFullscreen===true);
    doc.documentElement.classList.toggle('chart-touch-overview',overview);
    doc.documentElement.classList.toggle('chart-mobile-page',pageScroll&&!embedded);
    syncMobileViewport();
@@ -156,6 +157,8 @@
   function choose(value,index=0,navigation){const m=market(value,markets[index]||current());if(index===0){api.selectMarket(m,navigation);return;}const frame=frames.find(f=>Number(f.dataset.chartCell)===index);if(frame){markets[index]=m;signalViews[index]=null;persist();if(active===index){notify();notifySignals();}deliver(frame,{type:'select',market:m,navigation});}}
   function setBacktest(value,index=active){if(embedded)return;if(mode===1||index===0){api.backtest?.(value);return;}const frame=frames.find(f=>Number(f.dataset.chartCell)===index);if(frame)deliver(frame,{type:'backtest-result',value});}
   function selectActive(value,navigation){if(!hasRemoteTarget())return false;choose(value,active,navigation);return true;}
+  // 지금 선택된 분할 칸의 창(같은 출처 iframe). 지표 메뉴를 바깥(전체) 화면에 크게 띄울 때 씁니다.
+  function activeWindow(){if(!hasRemoteTarget())return null;const frame=frames.find(f=>Number(f.dataset.chartCell)===active);try{return frame?.contentWindow||null;}catch{return null;}}
   function runOnActive(action){if(!hasRemoteTarget()||!actions.has(action))return false;const frame=frames.find(f=>Number(f.dataset.chartCell)===active);if(!frame)return false;deliver(frame,{type:'action',action});return true;}
   function layoutLabel(count){return (count>1?'⊞ '+count+'분할':'⊞ 분할')+' ▾';}
   function setLayout(next,{restore=false}={}){
@@ -238,7 +241,7 @@
     });
    }else{
     grid=doc.createElement('div');grid.id='chartGrid';firstCell=doc.createElement('section');firstCell.className='chart-cell chart-cell-main selected';firstCell.setAttribute('aria-label','1번 독립 차트');firstCell.append($('chartTopbar'),$('chartBody'));grid.append(firstCell);api.workspace.prepend(grid);
-    firstCell.addEventListener('pointerdown',()=>selected(0),{capture:true,passive:true});firstCell.addEventListener('focusin',()=>selected(0));
+    firstCell.addEventListener('pointerdown',event=>{if(event?.target?.closest?.('#cellIndicatorsBtn'))return;selected(0);},{capture:true,passive:true});firstCell.addEventListener('focusin',event=>{if(event?.target?.closest?.('#cellIndicatorsBtn,.indicator-add-menu'))return;selected(0);});
     try{catalog=win.MarketCatalog.create();}catch{}
     picker=win.SymbolPicker.bind({host:api.workspace,catalog,onSelect:choose});
     if($('coinFavoritesOpen'))$('coinFavoritesOpen').onclick=()=>openPicker();
@@ -278,7 +281,7 @@
    updateControls();marketChanged(current());if(embedded)send({type:'ready'});api.syncFullscreen?.();
    win.addEventListener('pagehide',()=>{disposed=true;api.dispose();},{once:true});
   }
-  return {openPicker,embedded,bind,marketChanged,reportStatus,selectActive,runOnActive,controlsChanged,drawOnActive,drawingToolChanged,editFavorite,favoritesChanged,setBacktest,signalsChanged,activeSignals,signalCommand,subscribeSignals:listener=>{signalListeners.add(listener);return ()=>signalListeners.delete(listener);},activeCell:()=>active,subscribe:listener=>{listeners.add(listener);return ()=>listeners.delete(listener);},activeMarket:()=>hasRemoteTarget()?market(markets[active],current()):current(),isMulti:()=>embedded||mode>1,layoutCount:()=>embedded?embeddedCount:mode,thresholdsChanged,activeThresholds,setActiveThresholds,visible:()=>!disposed&&!doc.hidden,requestFullscreen,requestWorkspaceFullscreen,exitWorkspaceFullscreen,restoreMaximized,fullscreenState,syncWorkspaceFullscreen,setLayout};
+  return {openPicker,embedded,bind,marketChanged,reportStatus,selectActive,runOnActive,activeWindow,controlsChanged,drawOnActive,drawingToolChanged,editFavorite,favoritesChanged,setBacktest,signalsChanged,activeSignals,signalCommand,subscribeSignals:listener=>{signalListeners.add(listener);return ()=>signalListeners.delete(listener);},activeCell:()=>active,subscribe:listener=>{listeners.add(listener);return ()=>listeners.delete(listener);},activeMarket:()=>hasRemoteTarget()?market(markets[active],current()):current(),isMulti:()=>embedded||mode>1,layoutCount:()=>embedded?embeddedCount:mode,thresholdsChanged,activeThresholds,setActiveThresholds,visible:()=>!disposed&&!doc.hidden,requestFullscreen,requestWorkspaceFullscreen,exitWorkspaceFullscreen,restoreMaximized,fullscreenState,syncWorkspaceFullscreen,setLayout};
  }
  return {create,market,preferences,embedUrl,assetRevision,forwardPageSwipes,normalMobileViewport,seedCellSettings,cellSettingKeys,maxCells};
 });

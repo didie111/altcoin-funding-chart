@@ -230,7 +230,7 @@ test('undo and redo follow the order of drawing and indicator changes', () => {
 
 test('undo/redo arrows stay visible in split cells and phone overview', () => {
   const css = read('chart-workspace.css');
-  assert.match(css, /:not\(#drawingUndo\):not\(#drawingRedo\)\{display:none!important\}/);
+  assert.match(css, /:not\(#drawingUndo\):not\(#drawingRedo\)(:not\(#cellIndicatorsBtn\))?\{display:none!important\}/);
   assert.doesNotMatch(css, /#drawingHistoryControls :is\(#drawingUndo,#drawingRedo,#drawingObjectsToggle\)\{display:none/);
   assert.match(css, /#drawingHistoryControls :is\(#drawingUndo,#drawingRedo\)\{display:flex!important;position:absolute;top:auto;bottom:2px/);
 });

@@ -845,7 +845,7 @@ class StudyPanelManager {
     this.history.last = this.historySnapshot();
 
     document.addEventListener('pointerdown', e => {
-      if (!e.target.closest?.('[data-panel-ui],#btnIndicators')) {
+      if (!e.target.closest?.('[data-panel-ui],#btnIndicators,#cellIndicatorsBtn')) {
         this.closeMenus();
       }
     });
@@ -2113,6 +2113,9 @@ class StudyPanelManager {
       this.addMenu.hidden = true;
     }
 
+    this.menuAnchor?.setAttribute('aria-expanded', 'false');
+    this.menuAnchor = null;
+    this.menuSource = null;
     $('btnIndicators')?.setAttribute('aria-expanded', 'false');
   }
 
@@ -2121,28 +2124,91 @@ class StudyPanelManager {
     this.addMenu.className = 'panel-menu indicator-add-menu';
     this.addMenu.dataset.panelUi = 'true';
     this.addMenu.hidden = true;
+    this.addMenu.setAttribute('role', 'menu');
     document.body.append(this.addMenu);
+    this.menuSource = null;
+    // 이 차트(칸)의 지표 목록과 추가 동작. 분할 칸(iframe)의 목록을 바깥 화면의 메뉴가 그대로 보여 줄 때도 씁니다.
+    const own = {items: () => this.addMenuItems(), run: key => this.runAddMenuItem(key)};
+    globalThis.chartIndicatorSource = own;
+    globalThis.chartIndicatorMenu = {open: (source, rect, anchor) => this.openAddMenu(source, rect, anchor), close: () => this.closeMenus()};
 
+    // 상단 "지표 ＋": 분할 화면이면 선택된 칸의 목록을, 아니면 이 차트의 목록을 이 화면(전체 폭)에 띄웁니다.
+    // (예전에는 분할 칸 안에 띄워 좁은 칸에 메뉴 글자가 잘렸습니다.)
     $('btnIndicators').onclick = () => {
-      const open = this.addMenu.hidden;
-      this.closeMenus();
-
-      if (open) {
-        this.renderAddMenu();
-
-        const r = $('btnIndicators').getBoundingClientRect();
-        this.addMenu.style.left = Math.min(r.left, innerWidth - 250) + 'px';
-        this.addMenu.style.top = r.bottom + 6 + 'px';
-        this.addMenu.hidden = false;
-        $('btnIndicators').setAttribute('aria-expanded', 'true');
-      }
+      if (!this.addMenu.hidden) { this.closeMenus(); return; }
+      let source = own;
+      try { source = globalThis.ChartWorkspace?.activeWindow?.()?.chartIndicatorSource || own; } catch {}
+      this.openAddMenu(source, $('btnIndicators').getBoundingClientRect(), $('btnIndicators'));
     };
+
+    // 전체화면에서는 위쪽 "지표 ＋"가 보이지 않으므로 1번(기준) 칸 위쪽 막대에 "지표＋" 버튼을 둡니다(전체화면일 때만 보임).
+    // 위쪽 "지표 ＋"와 똑같이 지금 선택된 칸의 목록을 띄웁니다(메뉴 맨 위에 "추가할 차트: N번 칸" 표시). 다른 칸의 이름 자리는 줄이지 않습니다.
+    if (!globalThis.ChartWorkspace?.embedded) {
+      const cellButton = document.createElement('button');
+      cellButton.type = 'button';
+      cellButton.id = 'cellIndicatorsBtn';
+      cellButton.className = 'cell-indicators-button';
+      cellButton.textContent = '지표＋';
+      cellButton.title = '선택한 차트에 지표 추가 / 관리';
+      cellButton.setAttribute('aria-label', '선택한 차트에 지표 추가 / 관리');
+      cellButton.setAttribute('aria-haspopup', 'menu');
+      cellButton.dataset.panelUi = 'true';
+      cellButton.onclick = event => {
+        event.stopPropagation();
+        if (!this.addMenu.hidden) { this.closeMenus(); return; }
+        let source = own;
+        try { source = globalThis.ChartWorkspace?.activeWindow?.()?.chartIndicatorSource || own; } catch {}
+        this.openAddMenu(source, cellButton.getBoundingClientRect(), cellButton);
+      };
+      $('drawingHistoryControls')?.prepend(cellButton);
+    }
+    window.addEventListener('blur', () => { if (!this.addMenu.hidden) setTimeout(() => { if (document.activeElement?.tagName === 'IFRAME') this.closeMenus(); }, 0); });
+  }
+
+  addMenuItems() {
+    const cell = globalThis.ChartWorkspace?.embedded ? Number(new URLSearchParams(location.search).get('cell')) : 0;
+    const market = (typeof loadedMarket !== 'undefined' && loadedMarket) || null;
+    const split = cell > 0 || Boolean(document.querySelector('.chart-quad'));
+    const target = market && split ? (cell + 1) + '번 칸 · ' + String(market.symbol || '').replace(/USDT$/i, '') + ' ' + ($('intervalSelect').selectedOptions[0]?.text || market.int) : null;
+    const items = [{key: 'bb', text: (this.bb.active ? '✓ ' : '＋ ') + '볼린저 밴드' + (this.bb.active ? ' · 추가됨' : ' · 가격 위'), disabled: this.bb.active}];
+    for (const p of this.panels.values()) if (p.id !== 'price') items.push({key: p.id, text: (p.active ? '✓ ' : '＋ ') + p.title + (p.active ? ' · 추가됨' : ''), disabled: Boolean(p.active)});
+    return {target, items};
+  }
+
+  runAddMenuItem(key) {
+    if (key === 'bb') this.addBollinger();
+    else if (this.panels.has(key) && key !== 'price') this.add(key);
+  }
+
+  openAddMenu(source, rect, anchor = null) {
+    this.closeMenus();
+    this.menuSource = source;
+    this.menuAnchor = anchor;
+    // 전체화면이면 전체화면 요소 안에 붙여야 보입니다.
+    const host = document.fullscreenElement || document.querySelector('.chart-fullscreen-fallback') || document.body;
+    if (this.addMenu.parentElement !== host) host.append(this.addMenu);
+    this.renderAddMenu();
+    this.addMenu.hidden = false;
+    this.addMenu.style.maxHeight = '';
+    const width = this.addMenu.offsetWidth || 240, height = this.addMenu.offsetHeight || 260;
+    const left = Math.max(8, Math.min(rect.left, innerWidth - width - 8));
+    let top = rect.bottom + 6;
+    if (top + height > innerHeight - 8) top = rect.top - height - 6 >= 8 ? rect.top - height - 6 : Math.max(8, innerHeight - height - 8);
+    this.addMenu.style.left = left + 'px';
+    this.addMenu.style.top = top + 'px';
+    this.addMenu.style.maxHeight = Math.max(120, innerHeight - top - 8) + 'px';
+    anchor?.setAttribute('aria-expanded', 'true');
+    $('btnIndicators')?.setAttribute('aria-expanded', anchor === $('btnIndicators') ? 'true' : 'false');
   }
 
   renderAddMenu() {
-    if (!this.addMenu) {
+    if (!this.addMenu || this.addMenu.hidden && !this.menuSource) {
       return;
     }
+
+    const source = this.menuSource || globalThis.chartIndicatorSource;
+    let data;
+    try { data = source.items(); } catch { this.closeMenus(); return; }
 
     this.addMenu.replaceChildren();
 
@@ -2151,30 +2217,22 @@ class StudyPanelManager {
     this.addMenu.append(heading);
 
     // 분할 화면이면 지금 선택된 칸(코인·타임프레임)에만 추가된다는 것을 알려 줍니다.
-    const cell = globalThis.ChartWorkspace?.embedded ? Number(new URLSearchParams(location.search).get('cell')) : 0;
-    const market = (typeof loadedMarket !== 'undefined' && loadedMarket) || null;
-    if (market && (cell > 0 || document.querySelector('.chart-quad'))) {
+    if (data.target) {
       const target = document.createElement('small');
       target.className = 'indicator-add-target';
-      target.textContent = '추가할 차트: ' + (cell + 1) + '번 칸 · ' + String(market.symbol || '').replace(/USDT$/i, '') + ' ' + ($('intervalSelect').selectedOptions[0]?.text || market.int);
+      target.textContent = '추가할 차트: ' + data.target;
       this.addMenu.append(target);
     }
 
-    const bb = document.createElement('button');
-    bb.textContent = (this.bb.active ? '✓ ' : '＋ ') + '볼린저 밴드' + (this.bb.active ? ' · 추가됨' : ' · 가격 위');
-    bb.disabled = this.bb.active;
-    bb.onclick = () => this.addBollinger();
-    this.addMenu.append(bb);
-
-    for (const p of this.panels.values()) {
-      if (p.id === 'price') {
-        continue;
-      }
-
+    for (const item of data.items) {
       const b = document.createElement('button');
-      b.textContent = (p.active ? '✓ ' : '＋ ') + p.title + (p.active ? ' · 추가됨' : '');
-      b.disabled = p.active;
-      b.onclick = () => this.add(p.id);
+      b.type = 'button';
+      b.textContent = item.text;
+      b.disabled = item.disabled;
+      b.onclick = () => {
+        try { source.run(item.key); } catch {}
+        this.closeMenus();
+      };
       this.addMenu.append(b);
     }
   }

@@ -1253,13 +1253,18 @@ function captureChartView(){
  const centerTime=scale.coordinateToTime?.(scale.width?.()/2);
  const time=Number.isFinite(centerTime)?Number(centerTime):all[index].time;
  const actual=Number.isFinite(centerTime)?Math.min(all.length-1,lowerBound(all,time)):index;
- return {time,offset:Number.isFinite(centerTime)?middle-Math.round(middle):middle-index,span:range.to-range.from,followLatest:windowEnd===all.length&&range.to>=all.length-1-windowStart+(latestOffset??5)-1};
+ // 트레이딩뷰처럼: 마지막(최신) 봉이 화면에 보이고 있으면 새 봉이 생길 때 화면도 함께 오른쪽으로 이동합니다.
+ // (예전에는 처음 열 때의 오른쪽 여백보다 조금이라도 왼쪽이면 따라가지 않아 새 봉이 화면 밖으로 숨었습니다.)
+ const lastLocal=all.length-1-windowStart;
+ return {time,offset:Number.isFinite(centerTime)?middle-Math.round(middle):middle-index,span:range.to-range.from,rightGap:range.to-lastLocal,followLatest:windowEnd===all.length&&range.to>=lastLocal-.5};
 }
 async function settleChartView(id){
  await new Promise(resolve=>requestAnimationFrame(resolve));return id===run;
 }
 function restoreChartView(view,focus=true){
- if(!all.length)return;const index=!view||view.followLatest?all.length-1:Math.max(0,Math.min(all.length-1,lowerBound(all,view.time))),span=view?.span??240;
+ if(!all.length)return;
+ if(view?.followLatest&&Number.isFinite(view.rightGap)&&Number.isFinite(view.span)){const last=all.length-1,to=last+view.rightGap;renderWindow(last,focus,view.span,{from:to-view.span,to});return;}
+ const index=!view||view.followLatest?all.length-1:Math.max(0,Math.min(all.length-1,lowerBound(all,view.time))),span=view?.span??240;
  const center=index+(view?.offset??0);
  renderWindow(index,focus,span,focus?null:{from:center-span/2,to:center+span/2});
 }
@@ -1926,7 +1931,8 @@ async function selectWorkspaceMarket(m,navigation){
 const chartViewActions={};
 for(const [action,id]of Object.entries({ruler:'btnRuler','ruler-settings':'rulerColorSettingsBtn',lines:'btnToggleLines',indicators:'btnIndicators'})){
  const button=$(id),handler=button.onclick;chartViewActions[action]=()=>handler.call(button);
- button.onclick=event=>{if(!globalThis.ChartWorkspace?.runOnActive(action))handler.call(button,event);};
+ // 지표 메뉴는 선택된 칸의 목록을 이 화면에 크게 띄우므로(indicators.js) 칸 안으로 보내지 않습니다.
+ button.onclick=event=>{if(action==='indicators'||!globalThis.ChartWorkspace?.runOnActive(action))handler.call(button,event);};
 }
 function loadInputMarket(){
  if(globalThis.ChartWorkspace?.selectActive({ex:$('exchangeSelect').value,symbol:$('symbolInput').value.trim().toUpperCase()})){

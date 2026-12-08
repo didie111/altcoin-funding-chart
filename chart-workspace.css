@@ -70,7 +70,7 @@ body.chart-layout-four #chart-container>:not(#chartWorkspace){display:none!impor
 .chart-touch-overview #chartSymbolLabel::after,.chart-touch-overview .chart-identity-separator,.chart-touch-overview .chart-market-exchange{display:none}
 .chart-touch-overview #intervalSelect{max-width:48px;padding-inline:1px;font-size:10px}
 .chart-touch-overview #drawingHistoryControls{gap:0}
-.chart-touch-overview #drawingHistoryControls button:not(#chartLayoutToggle):not(.chart-workspace-control):not(#drawingUndo):not(#drawingRedo){display:none!important}
+.chart-touch-overview #drawingHistoryControls button:not(#chartLayoutToggle):not(.chart-workspace-control):not(#drawingUndo):not(#drawingRedo):not(#cellIndicatorsBtn){display:none!important}
 .chart-touch-overview #drawingHistoryControls .chart-workspace-control{width:22px;padding-inline:2px}
 .chart-touch-overview #drawingHistoryControls #chartLayoutToggle{padding-inline:3px;font-size:9px}
 .chart-touch-overview #barCountdown{font-size:9px;line-height:12px}
@@ -367,3 +367,14 @@ html[data-theme="light"] .bb-legend .panel-values{color:#1d4ed8}
 html[data-theme="light"] .indicator-add-menu .indicator-add-target{background:#dbeafe;color:#1e3a8a}
 /* 좁은 분할 칸: 볼린저 밴드 줄은 버튼이 3개뿐이라 삭제 버튼도 늘 보이게 (이름은 짧게) */
 @container (max-width:260px){.chart-touch-overview .pane-header.bb-legend [data-panel-action="remove"]{display:flex!important}.chart-touch-overview .bb-legend .panel-title{max-width:64px}}
+
+/* 전체화면: 각 차트 칸 위쪽 막대의 "지표＋" 버튼(전체화면이 아닐 때는 위쪽 보기 설정의 "지표 ＋"를 씀) */
+#drawingHistoryControls #cellIndicatorsBtn{display:none}
+html.chart-workspace-fullscreen #drawingHistoryControls #cellIndicatorsBtn{display:inline-flex!important;align-items:center;justify-content:center;width:auto!important;min-width:0;height:24px;padding:0 7px!important;margin-right:2px;border:1px solid #3b82f6;border-radius:6px;background:#1d4ed833;color:#bfdbfe;font-size:11px;font-weight:700;white-space:nowrap;flex:0 0 auto}
+html.chart-workspace-fullscreen.chart-touch-overview #drawingHistoryControls #cellIndicatorsBtn{height:22px;padding:0 4px!important;font-size:0}
+html.chart-workspace-fullscreen.chart-touch-overview #drawingHistoryControls #cellIndicatorsBtn::before{content:'fx';font-size:11px;font-style:italic;font-weight:800}
+@container (max-width:330px){html.chart-workspace-fullscreen #drawingHistoryControls #cellIndicatorsBtn{font-size:0;padding:0 5px!important}html.chart-workspace-fullscreen #drawingHistoryControls #cellIndicatorsBtn::before{content:'fx';font-size:11px;font-style:italic;font-weight:800}}
+html[data-theme="light"].chart-workspace-fullscreen #drawingHistoryControls #cellIndicatorsBtn{background:#dbeafe;color:#1e3a8a;border-color:#3b82f6}
+/* 지표 메뉴: 화면 밖으로 넘치면 메뉴 안에서 스크롤, 글자는 줄바꿈 없이 한 줄 */
+.indicator-add-menu{overflow-y:auto;max-width:calc(100vw - 16px);z-index:120!important}
+.indicator-add-menu button{white-space:nowrap}

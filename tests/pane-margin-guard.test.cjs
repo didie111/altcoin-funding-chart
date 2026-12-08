@@ -34,3 +34,11 @@ test('an inverted price scale is repaired every frame while keeping the manual r
  assert.match(source,/function draw\(\)\{try\{repairInvertedScales\(\);\}catch\{\}/);
  assert.match(source,/if\(!o\.autoScale&&!again\)invertedScaleRestore\.set\(series,\{from:r\.from,to:r\.to\}\);scale\.applyOptions\(\{autoScale:true\}\)/);
  assert.match(source,/for\(const \[series,range\] of invertedScaleRestore\)\{invertedScaleRestore\.delete\(series\);try\{series\.priceScale\(\)\.setVisibleRange\(range\)/);});
+test('live updates follow the newest bar whenever it is on screen (like TradingView)',()=>{
+ assert.match(source,/followLatest:windowEnd===all\.length&&range\.to>=lastLocal-\.5/);
+ assert.match(source,/if\(view\?\.followLatest&&Number\.isFinite\(view\.rightGap\)/);});
+test('the indicator menu opens in the outer page for the selected cell and works in fullscreen',()=>{
+ const ind=fs.readFileSync(path.join(__dirname,'..','indicators.js'),'utf8'),ws=fs.readFileSync(path.join(__dirname,'..','chart-workspace.js'),'utf8');
+ assert.match(ind,/activeWindow\?\.\(\)\?\.chartIndicatorSource/);assert.match(ind,/document\.fullscreenElement \|\| document\.querySelector\('\.chart-fullscreen-fallback'\) \|\| document\.body/);
+ assert.match(ws,/function activeWindow\(\)/);assert.match(ws,/chart-workspace-fullscreen/);
+ assert.match(source,/action==='indicators'\|\|!globalThis\.ChartWorkspace\?\.runOnActive\(action\)/);});
