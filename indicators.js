@@ -860,12 +860,16 @@ class StudyPanelManager {
       }
     });
 
-    document.addEventListener('mouseup', () => {
+    // 구분선으로 패널 높이를 바꾼 뒤 저장(마우스뿐 아니라 휴대폰 손가락·펜도). 예전에는 마우스만 저장돼 휴대폰은 새로고침하면 높이가 처음으로 돌아갔습니다.
+    const saveAfterResize = () => {
       if (!this.maximized) {
         this.save();
       }
       schedule();
-    });
+    };
+    document.addEventListener('mouseup', saveAfterResize);
+    document.addEventListener('touchend', saveAfterResize, {passive: true});
+    document.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') saveAfterResize(); }, {passive: true});
 
     rulerHost.addEventListener('pointermove', schedule);
   }

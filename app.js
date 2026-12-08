@@ -1261,6 +1261,25 @@ function captureChartView(){
 async function settleChartView(id){
  await new Promise(resolve=>requestAnimationFrame(resolve));return id===run;
 }
+// [화면 확대·위치 기억] 새로고침해도 마지막으로 보던 확대 정도(보이는 봉 수)와 최신 봉 오른쪽 여백을 칸·타임프레임별로 기억합니다.
+// 열 때는 트레이딩뷰처럼 최신 봉 쪽에서, 저장한 확대 정도로 엽니다. 과거를 보고 있었으면 확대 정도만 기억합니다.
+const CHART_VIEW_KEY='funding-chart-view-v1';let chartViewSaveTimer=0;
+function savedChartView(int=loadedMarket?.int){const stored=cellRead(CHART_VIEW_KEY);const v=stored&&typeof stored==='object'?stored[int]:null;return v&&Number.isFinite(v.span)&&v.span>=5?v:null;}
+function rememberChartView(){clearTimeout(chartViewSaveTimer);chartViewSaveTimer=setTimeout(()=>{
+ if(!all.length||changingWindow||chartViewRestoring||!loadedMarket?.int)return;const range=chart.timeScale().getVisibleLogicalRange();if(!range)return;const span=range.to-range.from;if(!(span>=5&&span<=5000))return;
+ const lastLocal=all.length-1-windowStart,following=windowEnd===all.length&&range.to>=lastLocal-.5,saved=cellRead(CHART_VIEW_KEY),next=saved&&typeof saved==='object'?{...saved}:{};
+ const prev=next[loadedMarket.int]||{};const width=chart.timeScale().width();next[loadedMarket.int]={span:+span.toFixed(2),barSpacing:width>0?+(width/span).toFixed(3):(prev.barSpacing??null),rightGap:following?+(range.to-lastLocal).toFixed(2):(Number.isFinite(prev.rightGap)?prev.rightGap:null)};cellWrite(CHART_VIEW_KEY,next);},700);}
+// 칸(iframe) 크기는 열린 뒤에 바뀔 수 있어 "봉 하나의 폭(px)"과 "최신 봉 오른쪽 여백(봉 수)"으로 되살립니다(창 크기가 달라도 같은 확대 정도).
+let chartViewRestoring=false;
+function openSavedChartView(){const v=savedChartView();renderWindow(all.length-1);if(!v)return;chartViewRestoring=true;
+ // 분할 칸은 처음에 폭이 0이거나 크기가 바뀌는 중일 수 있어, 폭이 자리 잡은 뒤(두 번 연속 같은 폭) 되살립니다. 그동안은 저장하지 않습니다.
+ const ts=chart.timeScale(),started=performance.now();let lastWidth=-1;
+ const apply=()=>{const width=ts.width();if((width<40||width!==lastWidth)&&performance.now()-started<5000){lastWidth=width;requestAnimationFrame(apply);return;}
+  const spacing=Number.isFinite(v.barSpacing)&&v.barSpacing>0?v.barSpacing:(width>0?width/v.span:null);if(spacing)ts.applyOptions({barSpacing:Math.max(.5,Math.min(80,spacing))});
+  const gap=Number.isFinite(v.rightGap)?v.rightGap:null;if(gap!==null){latestOffset=gap;ts.scrollToPosition(Math.max(-5000,Math.min(500,gap)),false);}
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{chartViewRestoring=false;}));};
+ requestAnimationFrame(apply);}
+try{chart.timeScale().subscribeVisibleLogicalRangeChange?.(()=>rememberChartView());}catch{}
 function restoreChartView(view,focus=true){
  if(!all.length)return;
  if(view?.followLatest&&Number.isFinite(view.rightGap)&&Number.isFinite(view.span)){const last=all.length-1,to=last+view.rightGap;renderWindow(last,focus,view.span,{from:to-view.span,to});return;}
@@ -1365,7 +1384,7 @@ async function loadData(options={}){const dateTarget=Number.isFinite(options.dat
 }
 async function collectMarketHistory({ex,symbol,int,id,signal}){
  let candleEnd=Date.now(),chunks=[],count=0,candleNote='',fundNote='';historyState.buffer=chunks;
- try{for(;;){const rows=uniqueSorted(await candlePage(ex,symbol,int,candleEnd,signal)).filter(c=>c.time*1000<=candleEnd);if(id!==run)return;signal.throwIfAborted();if(!rows.length){candleNote='API 이력 끝';break;}chunks.push(rows);count+=rows.length;status(`${ex} ${symbol} · 캔들 ${count.toLocaleString()}봉 수집 중`);if(chunks.length===1){const view=chartDateFocus?.id===run?captureChartView():null;all=ChartData.mergeHistory(all,rows);rates=FundingEngine.merge(rates,(fundingSession?.latestRows??[]).filter(f=>f.time>=all[0].time));rebuild();if(view)restoreChartView(view,false);else renderWindow(all.length-1);}else if(!changingWindow){const range=chart.timeScale().getVisibleLogicalRange();if(range&&windowStart+range.from<80&&rows.at(-1).time>=all[0].time-duration[int])await commitHistoryRows(rows,id);}const next=rows[0].time*1000-1;if(next>=candleEnd){candleNote='API 페이지 진행 불가';break;}candleEnd=next;if(candleEnd<=0){candleNote='이력 끝';break;}if(globalThis.ChartWorkspace?.isMulti()){candleNote='최근 구간 · 과거 이동 시 추가 조회';break;}await pause(ex==='BINGX'?1150:350,signal);}
+ try{for(;;){const rows=uniqueSorted(await candlePage(ex,symbol,int,candleEnd,signal)).filter(c=>c.time*1000<=candleEnd);if(id!==run)return;signal.throwIfAborted();if(!rows.length){candleNote='API 이력 끝';break;}chunks.push(rows);count+=rows.length;status(`${ex} ${symbol} · 캔들 ${count.toLocaleString()}봉 수집 중`);if(chunks.length===1){const view=chartDateFocus?.id===run?captureChartView():null;all=ChartData.mergeHistory(all,rows);rates=FundingEngine.merge(rates,(fundingSession?.latestRows??[]).filter(f=>f.time>=all[0].time));rebuild();if(view)restoreChartView(view,false);else openSavedChartView();}else if(!changingWindow){const range=chart.timeScale().getVisibleLogicalRange();if(range&&windowStart+range.from<80&&rows.at(-1).time>=all[0].time-duration[int])await commitHistoryRows(rows,id);}const next=rows[0].time*1000-1;if(next>=candleEnd){candleNote='API 페이지 진행 불가';break;}candleEnd=next;if(candleEnd<=0){candleNote='이력 끝';break;}if(globalThis.ChartWorkspace?.isMulti()){candleNote='최근 구간 · 과거 이동 시 추가 조회';break;}await pause(ex==='BINGX'?1150:350,signal);}
  }catch(e){candleNote=e.name==='AbortError'?'사용자 중지':e.message;}
  if(id!==run)return;const collectedView=captureChartView();all=ChartData.mergeHistory(all,chunks.flat());if(!all.length){busy=false;renderFundingBoard();signalSidebar?.publish();return status(`${ex}: ${candleNote||'해당 심볼 데이터 없음'}`,true);}rebuild();restoreChartView(collectedView,false);if(!await settleChartView(id))return;
  if(!signal.aborted){let cursor=ex==='BINANCE'?all[0].time*1000:Date.now(),parts=[],previous=-1;

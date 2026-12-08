@@ -42,3 +42,8 @@ test('the indicator menu opens in the outer page for the selected cell and works
  assert.match(ind,/activeWindow\?\.\(\)\?\.chartIndicatorSource/);assert.match(ind,/document\.fullscreenElement \|\| document\.querySelector\('\.chart-fullscreen-fallback'\) \|\| document\.body/);
  assert.match(ws,/function activeWindow\(\)/);assert.match(ws,/chart-workspace-fullscreen/);
  assert.match(source,/action==='indicators'\|\|!globalThis\.ChartWorkspace\?\.runOnActive\(action\)/);});
+test('zoom, right gap and pane heights survive a reload (touch included)',()=>{
+ const ind=fs.readFileSync(path.join(__dirname,'..','indicators.js'),'utf8');
+ assert.match(ind,/document\.addEventListener\('touchend', saveAfterResize/);assert.match(ind,/pointerType !== 'mouse'\) saveAfterResize\(\)/);
+ assert.match(source,/else openSavedChartView\(\);\}/);assert.match(source,/const CHART_VIEW_KEY='funding-chart-view-v1'/);
+ assert.match(source,/if\(!all\.length\|\|changingWindow\|\|chartViewRestoring\|\|!loadedMarket\?\.int\)return;/);});
