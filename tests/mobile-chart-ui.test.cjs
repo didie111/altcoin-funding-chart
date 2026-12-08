@@ -298,3 +298,13 @@ test('the live price / countdown label is always drawn above drawing price label
   assert.ok(z(html, '#barCountdown') > z(drawings, '#drawingAxisLabels'));
   assert.ok(z(html, '#barCountdown') < z(drawings, '#chartCursorPrice'));
 });
+
+test('a finished ruler moves only by its box and arrows, not by its info label', () => {
+  const R = require('../drawing-renderer.js');
+  const item = {id: 'r', tool: 'ruler', points: [{time: 1, price: 100}, {time: 2, price: 110}], color: '#60a5fa', width: 2};
+  const g = R.geometry(item, {width: 600, height: 400, labelHeight: 420, rows: [], step: 60, visible: () => true, rulerColors: {}, project: p => ({x: p.time === 1 ? 100 : 300, y: p.price === 100 ? 300 : 150})});
+  assert.ok(g.labelBoxes.length >= 1, 'the ruler still draws its info label');
+  for (const box of g.labelBoxes) assert.ok(!g.boxes.includes(box), 'the label is not a grab box');
+  assert.equal(R.hit(g, {x: 200, y: 220}), true, 'inside the ruler box still grabs');
+  assert.match(read('chart-drawings.js'), /if\(entry\.item\.tool!=='ruler'&&\(entry\.geometry\.labelBoxes/);
+});

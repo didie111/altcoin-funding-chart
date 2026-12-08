@@ -22,9 +22,19 @@ test('panning does not stick an offscreen date to an edge while a visible horizo
  const svg=axesSvg([entry('hline',[{time:-100,price:50}],{selected:true})],env);assert.match(svg,/50\.00000000/);assert.doesNotMatch(svg,/data-drawing-axis="time"/);
  assert.equal(axesSvg([entry('hline',[{time:100,price:-50}])],env),'');
 });
+test('price labels step aside for the live price label (reserved) instead of hiding',()=>{
+ const R=require('../drawing-renderer.js');
+ const e=(id,y)=>({item:{id,tool:'hline',points:[{time:1,price:y}],color:'#60a5fa'},pane:{id:'price',top:0,bottom:400,height:400},geometry:{points:[{x:50,y}]},ownPane:true,formatPrice:v=>String(v)});
+ const out=R.axisOverlay([e('a',200),e('b',205)],{width:300,totalWidth:360,height:420,plotBottom:400,formatTime:()=> 't',rulerColors:{},reserved:[{top:190,bottom:220}]});
+ const ys=[...out.labelsSvg.matchAll(/<rect x="300" y="([\d.]+)" width="60" height="19"/g)].map(m=>+m[1]).sort((x,y)=>x-y);
+ assert.deepEqual(ys,[171,220],'one label just above and one just below the live label');
+});
 test('axis collisions prioritize the selected drawing and date labels stay inside the time axis',()=>{
  const a=entry('hline',[{time:150,price:70}]),b=entry('hray',[{time:155,price:71}],{selected:true});
- const svg=axesSvg([a,b],env);assert.match(svg,/71\.00000000/);assert.doesNotMatch(svg,/70\.00000000/);
+ // 2026-12-08: 겹친 라벨은 숨기지 않고 가까운 위/아래로 옮겨 둘 다 보입니다. 선택한 그림이 먼저 자리를 차지합니다.
+ const svg=axesSvg([a,b],env);assert.match(svg,/71\.00000000/);assert.match(svg,/70\.00000000/);
+ const boxes=[...svg.matchAll(/data-drawing-axis="price" data-drawing-id="([^"]+)"><rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"/g)].map(m=>({id:m[1],top:+m[2],bottom:+m[2]+ +m[3]}));
+ assert.equal(boxes.length,2);assert.ok(boxes[0].bottom<=boxes[1].top+.5||boxes[1].bottom<=boxes[0].top+.5,'labels do not overlap');
  const date=axesSvg([entry('vline',[{time:899,price:60}])],{...env,formatTime:()=> '2026-10-22 01:03'});const rect=/<rect x="([\d.]+)" y="600" width="([\d.]+)"/.exec(date);assert.ok(rect);assert.ok(Number(rect[1])+Number(rect[2])<=900);
 });
 function manager(){

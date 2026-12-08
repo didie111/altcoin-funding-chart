@@ -33,7 +33,7 @@ function geometry(item,env){
   if(ruler){if(w<40)return;const count=Math.max(1,Math.floor((w-24)/(size*.65)));lines=lines.flatMap(s=>{const chunks=[];while(s.length>count){const at=s.lastIndexOf(' ',count);const split=at>count/2?at:count;chunks.push(s.slice(0,split));s=s.slice(split).trimStart();}return [...chunks,s];});}
   const tw=Math.max(...lines.map(t=>[...t].length))*size*.65+12,th=lines.length*(size+4)+8;
   if(ruler){const placed=rulerLabelBox({width:w,height:h,labelHeight:env.labelHeight,boxWidth:tw,boxHeight:th,a:points[0],b:points.at(-1),pointer:env.pointer||points.at(-1)});x=placed.x;y=placed.y;}else if(x+tw<0||x>w||y+th<0||y>h)return;
-  if(bg)out.push(`<rect x="${n(x)}" y="${n(y)}" width="${n(tw)}" height="${n(th)}" rx="4" fill="${ruler?esc(c):'#172033'}" fill-opacity=".94" stroke="${esc(c)}"/>`);lines.forEach((s,i)=>out.push(`<text x="${n(x+6)}" y="${n(y+size+4+i*(size+4))}" fill="${bg&&ruler?'#fff':esc(c)}" font-size="${size}" font-family="sans-serif">${esc(s)}</text>`));const box={x,y,width:tw,height:th};boxes.push(box);if(ruler)labelBoxes.push(box);};
+  if(bg)out.push(`<rect x="${n(x)}" y="${n(y)}" width="${n(tw)}" height="${n(th)}" rx="4" fill="${ruler?esc(c):'#172033'}" fill-opacity=".94" stroke="${esc(c)}"/>`);lines.forEach((s,i)=>out.push(`<text x="${n(x+6)}" y="${n(y+size+4+i*(size+4))}" fill="${bg&&ruler?'#fff':esc(c)}" font-size="${size}" font-family="sans-serif">${esc(s)}</text>`));const box={x,y,width:tw,height:th};if(ruler)labelBoxes.push(box);else boxes.push(box);};
  const poly=(ps,closed=false,c=color,opacity=fill)=>{if(ps.length<2)return;const d=ps.map((p,i)=>(i?'L':'M')+n(p.x)+' '+n(p.y)).join('')+(closed?'Z':'');parts.push(`<path d="${d}" ${attrs(c)}${closed?` style="fill:${esc(c)};fill-opacity:${opacity}"`:''}/>`);for(let i=1;i<ps.length;i++)segments.push([ps[i-1],ps[i]]);if(closed)segments.push([ps.at(-1),ps[0]]);};
  const rect=(a,b,c=color,opacity=fill)=>{const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),width=Math.abs(b.x-a.x),height=Math.abs(b.y-a.y);poly([{x,y},{x:x+width,y},{x:x+width,y:y+height},{x,y:y+height}],true,c,opacity);if(opacity>0)boxes.push({x,y,width,height});};
  const arrow=(a,b,c=color,sw=lineWidth,r=9)=>{line(a,b,c,sw);const angle=Math.atan2(b.y-a.y,b.x-a.x);line(b,{x:b.x-r*Math.cos(angle-.45),y:b.y-r*Math.sin(angle-.45)},c,sw);line(b,{x:b.x-r*Math.cos(angle+.45),y:b.y-r*Math.sin(angle+.45)},c,sw);};
@@ -82,7 +82,7 @@ function geometry(item,env){
  return {svg:parts.join('')+labels.join(''),shapeSvg:parts.join(''),labelSvg:labels.join(''),segments,boxes,labelBoxes,points};
 }
 function hit(geometry,p,tolerance=6){return geometry.segments.some(([a,b])=>E.segmentDistance(p,a,b)<=tolerance)||geometry.boxes.some(b=>p.x>=b.x&&p.x<=b.x+b.width&&p.y>=b.y&&p.y<=b.y+b.height);}
-function axisOverlay(entries,{width,totalWidth,height,plotBottom,formatTime,rulerColors}){
+function axisOverlay(entries,{width,totalWidth,height,plotBottom,formatTime,rulerColors,reserved=[]}){
  const vertical=[],prices=[],times=[],timeHeight=Math.min(22,Math.max(0,height-plotBottom)),axisWidth=totalWidth-width;
  const priceAlways=new Set(['hline','hray','crossline','priceNote','priceLabel','priceRange','range','ruler','long','short']),timeAlways=new Set(['vline','crossline','dateRange','range','ruler','fibTime']);
  for(const {item,pane,geometry,selected=false,draft=false,ownPane=true,formatPrice}of entries){
@@ -95,9 +95,13 @@ function axisOverlay(entries,{width,totalWidth,height,plotBottom,formatTime,rule
   }
  }
  const labels=[],acceptedPrice=[],acceptedTime=[];
+ // 가격 라벨이 실시간 가격 라벨(reserved)이나 다른 그리기 라벨과 겹치면, 트레이딩뷰처럼 가장 가까운 위/아래 빈자리로 옮겨 모두 보이게 합니다.
  for(const p of prices.sort((a,b)=>b.priority-a.priority)){
-  const labelHeight=Math.min(19,p.bottom-p.top);if(labelHeight<8)continue;const y=Math.max(p.top,Math.min(p.bottom-labelHeight,p.y-labelHeight/2));
-  if(acceptedPrice.some(q=>q.pane===p.pane&&y<q.bottom&&y+labelHeight>q.top))continue;
+  const labelHeight=Math.min(19,p.bottom-p.top);if(labelHeight<8)continue;const want=Math.max(p.top,Math.min(p.bottom-labelHeight,p.y-labelHeight/2));
+  const blockers=[...acceptedPrice.filter(q=>q.pane===p.pane),...reserved.filter(r=>r.bottom>p.top&&r.top<p.bottom)];
+  const free=y=>y>=p.top-.5&&y+labelHeight<=p.bottom+.5&&!blockers.some(q=>y<q.bottom-.5&&y+labelHeight>q.top+.5);
+  const candidates=[want,...blockers.flatMap(q=>[q.top-labelHeight,q.bottom])].filter(free).sort((a,b)=>Math.abs(a-want)-Math.abs(b-want));
+  if(!candidates.length)continue;const y=candidates[0];
   acceptedPrice.push({pane:p.pane,top:y,bottom:y+labelHeight});
   labels.push(`<g data-drawing-axis="price" data-drawing-id="${esc(p.id)}"><rect x="${n(width)}" y="${n(y)}" width="${n(axisWidth)}" height="${n(labelHeight)}" fill="${esc(p.color)}"/><text x="${n(width+axisWidth/2)}" y="${n(y+labelHeight/2)}" dominant-baseline="central" text-anchor="middle" fill="#fff" font-size="11" font-family="sans-serif">${esc(p.value)}</text></g>`);
  }
