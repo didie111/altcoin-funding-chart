@@ -52,3 +52,6 @@ test('A (auto) and L (log) button states per pane survive a reload',()=>{
  assert.match(source,/else openSavedChartView\(\);restorePaneScales\(\);\}/);
  assert.match(source,/try\{rememberPaneScales\(\);\}catch\{\}/);
  assert.match(source,/sameMarket&&want\.range&&want\.range\.to>want\.range\.from\?want\.range:scale\.getVisibleRange\(\)/);});
+test('the split layout menu is pushed back inside the screen instead of being cut off',()=>{
+ const ws=fs.readFileSync(path.join(__dirname,'..','chart-workspace.js'),'utf8');
+ assert.match(ws,/left=Math\.max\(8,Math\.min\(Math\.round\(box\.right-width\),win\.innerWidth-width-8\)\)/);assert.match(ws,/menu\.style\.right='auto';menu\.style\.left=left\+'px'/);});

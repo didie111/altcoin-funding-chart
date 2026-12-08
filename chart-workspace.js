@@ -195,7 +195,11 @@
     item.onclick=()=>{closeLayoutMenu();setLayout(count);};menu.append(item);
    }
    // 전체화면 중에는 전체화면 요소 밖(body)에 붙인 메뉴가 화면에 보이지 않으므로 작업 영역 안에 붙입니다.
-   const fullscreenHost=doc.fullscreenElement||(api.workspace.classList?.contains('chart-fullscreen-fallback')?api.workspace:null);(fullscreenHost||doc.body).append(menu);const box=toggle.getBoundingClientRect?.();if(box&&win.innerWidth>700){menu.style.top=Math.round(box.bottom+4)+'px';menu.style.right=Math.max(6,Math.round(win.innerWidth-box.right))+'px';}layoutMenu=menu;toggle.setAttribute('aria-expanded','true');
+   const fullscreenHost=doc.fullscreenElement||(api.workspace.classList?.contains('chart-fullscreen-fallback')?api.workspace:null);(fullscreenHost||doc.body).append(menu);const box=toggle.getBoundingClientRect?.();
+   // 버튼 오른쪽 끝에 맞추되, 화면 왼쪽·오른쪽·아래로 넘치면 화면 안으로 밀어 넣습니다(10분할처럼 버튼이 왼쪽 좁은 칸에 있을 때 메뉴가 잘리던 문제).
+   if(box&&win.innerWidth>700){const width=menu.offsetWidth||370,height=menu.offsetHeight||170,left=Math.max(8,Math.min(Math.round(box.right-width),win.innerWidth-width-8));let top=Math.round(box.bottom+4);if(top+height>win.innerHeight-8)top=box.top-height-4>=8?Math.round(box.top-height-4):Math.max(8,win.innerHeight-height-8);
+    menu.style.right='auto';menu.style.left=left+'px';menu.style.top=top+'px';}
+   layoutMenu=menu;toggle.setAttribute('aria-expanded','true');
   }
   // 24시간 변동률: 기준 페이지가 거래소별 시세 목록(코인 검색과 같은 자료, 30초 캐시)을 한 번만 받아 각 칸의 코인 값을 넘겨 줍니다.
   function cellMarkets(){const list=[{index:0,market:current()}];if(mode>1)for(const frame of frames){const index=Number(frame.dataset.chartCell);if(markets[index])list.push({index,market:markets[index],frame});}return list;}
