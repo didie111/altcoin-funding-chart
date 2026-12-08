@@ -349,19 +349,12 @@ const rulerLabel=document.createElement('div');rulerLabel.id='rulerMeasurementLa
 function priceChange(start,end){if(!Number.isFinite(start)||!Number.isFinite(end)||start<=0)return null;return {difference:end-start,percent:(end-start)/start*100};}
 function clearRuler(){rulerStart=null;rulerEnd=null;rulerLocked=false;rulerTemporary=false;rulerLabel.hidden=true;schedule();}
 function rulerWheelActive(){return rulerEnabled||shiftHeld||rulerDragging||Boolean(chartDrawings?.usesRuler());}
-// 휴대폰 분할 화면(전체화면 아님)에서 오른쪽 가격표(가격·지표 축) 위를 세로로 쓸면 페이지를 스크롤합니다.
-// 오른쪽 신호 아이콘 줄이 좁아 손가락이 가격표에 걸리면 가격표가 늘어나던 문제를 막습니다.
-// 차트 본문(이동·확대·그리기)은 그대로 차트가 쓰고, 가격표 늘이기는 전체화면이나 칸 최대화에서 됩니다.
-function axisSwipeScrollsPage(){return pageTouchScroll&&compactTouchOverview;}
-function canPageSwipe(touch){
- if(!axisSwipeScrollsPage()||rulerWheelActive()||chartDrawings?.capturesChart())return false;
- if(!touch)return true;
- const bounds=rulerHost.getBoundingClientRect(),scale=chart.timeScale(),x=touch.clientX-bounds.left,y=touch.clientY-bounds.top;
- return x>=scale.width()&&x<=bounds.width&&y>=0&&y<bounds.height-scale.height();
-}
+// 차트 위 터치(이동·확대·가격표 늘이기)는 페이지 스크롤로 넘기지 않습니다. 페이지는 오른쪽 신호 아이콘 줄 등 차트 밖에서 스크롤합니다.
+// (2026-12-08: 분할 화면에서 가격표 쓸기를 스크롤로 바꿨다가, 가격표 크기 조절이 안 된다는 요청으로 되돌림)
+function canPageSwipe(touch){return false;}
 function rulerInteraction(){
  const measuring=rulerWheelActive(),active=measuring||Boolean(chartDrawings?.capturesChart()),host=$('unified-chart');
- chart.applyOptions({handleScroll:active?false:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:measuring||!active,pinch:!active,axisPressedMouseMove:{time:!active,price:!axisSwipeScrollsPage()},axisDoubleClickReset:{time:!active,price:false}}});
+ chart.applyOptions({handleScroll:active?false:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:measuring||!active,pinch:!active,axisPressedMouseMove:{time:!active,price:true},axisDoubleClickReset:{time:!active,price:false}}});
  host.style.cursor=active?'crosshair':'';
 }
 // 터치(휴대폰·태블릿) 화면은 트레이딩뷰 모바일처럼 가격축을 글자 폭만큼만 쓰고 글자를 11px로 줄입니다.
@@ -369,7 +362,7 @@ let compactTouchAxis=null;
 function applyTouchLayout({pageScroll,overview,touch=pageScroll}){
  if(pageTouchScroll!==pageScroll){pageTouchScroll=pageScroll;rulerInteraction();}
  const axis=overview?'overview':touch?'touch':'desktop';
- if(compactTouchOverview!==overview||compactTouchAxis!==axis){const overviewChanged=compactTouchOverview!==overview;compactTouchOverview=overview;if(overviewChanged)queueMicrotask(rulerInteraction);compactTouchAxis=axis;compactAxisLabels=axis!=='desktop';chart.applyOptions({layout:{fontSize:overview?10:touch?11:12},rightPriceScale:{minimumWidth:overview?42:touch?0:100}});schedule();}
+ if(compactTouchOverview!==overview||compactTouchAxis!==axis){compactTouchOverview=overview;compactTouchAxis=axis;compactAxisLabels=axis!=='desktop';chart.applyOptions({layout:{fontSize:overview?10:touch?11:12},rightPriceScale:{minimumWidth:overview?42:touch?0:100}});schedule();}
 }
 function endRulerDrag(){if(rulerPointer!==null&&rulerCapture?.hasPointerCapture(rulerPointer))rulerCapture.releasePointerCapture(rulerPointer);rulerCapture=null;rulerDragging=false;rulerPointer=null;rulerInteraction();}
 function toggleRuler(enabled){if(enabled&&chartDrawings?.capturesChart())chartDrawings.setTool('cross');endRulerDrag();rulerEnabled=enabled;rulerBtn.classList.toggle('active',enabled);rulerBtn.setAttribute('aria-pressed',String(enabled));clearRuler();rulerInteraction();if(enabled)status('줄자: 가격 차트에서 누른 채 드래그하세요. Shift+드래그도 가능 · Esc 종료');}
