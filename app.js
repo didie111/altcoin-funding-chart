@@ -348,7 +348,7 @@ function repairInvertedScales(){
   const now=performance.now(),again=now-(invertedScaleRepairedAt.get(series)||-1e9)<400;invertedScaleRepairedAt.set(series,now);
   if(!o.autoScale&&!again)invertedScaleRestore.set(series,{from:r.from,to:r.to});scale.applyOptions({autoScale:true});schedule();}
 }
-function draw(){try{repairInvertedScales();}catch{}paneLayoutCache=computePaneLayout();const hover=updatePaneHover();try{drawInner();placeCursorPrice(hover);}finally{paneLayoutCache=null;}}
+function draw(){try{repairInvertedScales();}catch{}try{rememberPaneScales();}catch{}paneLayoutCache=computePaneLayout();const hover=updatePaneHover();try{drawInner();placeCursorPrice(hover);}finally{paneLayoutCache=null;}}
 // 변경 없는 스타일은 다시 쓰지 않아 불필요한 스타일 재계산을 막음
 function setStyle(el,k,v){const c=el._st||(el._st={});if(c[k]!==v){c[k]=v;el.style[k]=v;}}
 function drawInner(){const w=$('unified-chart').clientWidth,h=$('unified-chart').clientHeight,dpr=devicePixelRatio||1,plotWidth=chart.timeScale().width();
@@ -844,6 +844,25 @@ function resetScales(){
   series.priceScale().applyOptions({autoScale:true,scaleMargins:{top:0.12,bottom:0.12}});
  }
 }
+// [A·L 버튼 기억] 패널마다 자동 정렬(A)·로그(L) 상태와, A를 끈 경우 보던 가격 범위를 칸별로 저장해 새로고침 뒤에도 그대로 둡니다.
+// 저장한 가격 범위는 같은 코인·거래소·타임프레임일 때만 되살리고, 다르면 A만 끈 채 지금 화면 범위로 고정합니다.
+const PANE_SCALE_KEY='funding-chart-pane-scales-v1';let paneScaleSaveTimer=0,paneScaleSig='',paneScaleRestoring=false;
+function paneScaleMarket(){return loadedMarket?[loadedMarket.ex,loadedMarket.symbol,loadedMarket.int].join('|'):'';}
+function paneScaleState(){if(typeof studyPanels==='undefined'||!studyPanels||studyPanels.maximized)return null;const panels={};
+ for(const p of studyPanels.active()){const series=studyPanels.primary(p);if(!series||!studyPanels.isVisible(p))continue;const o=series.priceScale().options(),log=o.mode===LC.PriceScaleMode.Logarithmic;let range=null;
+  if(!o.autoScale){const r=series.priceScale().getVisibleRange();if(r&&Number.isFinite(r.from)&&Number.isFinite(r.to)&&r.to>r.from)range={from:+r.from.toPrecision(10),to:+r.to.toPrecision(10)};}
+  panels[p.id]={auto:Boolean(o.autoScale),log,range};}
+ return {market:paneScaleMarket(),panels};}
+function rememberPaneScales(){if(paneScaleRestoring||changingWindow||!all.length)return;const state=paneScaleState();if(!state)return;const sig=JSON.stringify(state);if(sig===paneScaleSig)return;paneScaleSig=sig;
+ clearTimeout(paneScaleSaveTimer);paneScaleSaveTimer=setTimeout(()=>{const saved=cellRead(PANE_SCALE_KEY);const next={market:state.market,panels:{...(saved?.panels||{}),...state.panels}};cellWrite(PANE_SCALE_KEY,next);},500);}
+function restorePaneScales(){const saved=cellRead(PANE_SCALE_KEY);if(!saved?.panels||typeof studyPanels==='undefined'||!studyPanels)return;paneScaleRestoring=true;
+ const sameMarket=saved.market===paneScaleMarket();
+ const apply=()=>{for(const p of studyPanels.active()){const want=saved.panels[p.id],series=studyPanels.primary(p);if(!want||!series)continue;const scale=series.priceScale();
+   if(want.log)scale.applyOptions({mode:LC.PriceScaleMode.Logarithmic});
+   if(want.auto===false){const r=sameMarket&&want.range&&want.range.to>want.range.from?want.range:scale.getVisibleRange();if(r&&r.to>r.from)scale.setVisibleRange({from:r.from,to:r.to});else scale.applyOptions({autoScale:false});}}
+  paneScaleSig='';requestAnimationFrame(()=>{paneScaleRestoring=false;schedule();});};
+ // 첫 그리기(자동 정렬 계산)가 끝난 다음 화면에서 적용합니다.
+ requestAnimationFrame(()=>requestAnimationFrame(apply));}
 function centeredRange(index,span=240){return {from:index-span/2,to:index+span/2};}
 
 function findNearestBarIndex(t) {
@@ -1384,7 +1403,7 @@ async function loadData(options={}){const dateTarget=Number.isFinite(options.dat
 }
 async function collectMarketHistory({ex,symbol,int,id,signal}){
  let candleEnd=Date.now(),chunks=[],count=0,candleNote='',fundNote='';historyState.buffer=chunks;
- try{for(;;){const rows=uniqueSorted(await candlePage(ex,symbol,int,candleEnd,signal)).filter(c=>c.time*1000<=candleEnd);if(id!==run)return;signal.throwIfAborted();if(!rows.length){candleNote='API 이력 끝';break;}chunks.push(rows);count+=rows.length;status(`${ex} ${symbol} · 캔들 ${count.toLocaleString()}봉 수집 중`);if(chunks.length===1){const view=chartDateFocus?.id===run?captureChartView():null;all=ChartData.mergeHistory(all,rows);rates=FundingEngine.merge(rates,(fundingSession?.latestRows??[]).filter(f=>f.time>=all[0].time));rebuild();if(view)restoreChartView(view,false);else openSavedChartView();}else if(!changingWindow){const range=chart.timeScale().getVisibleLogicalRange();if(range&&windowStart+range.from<80&&rows.at(-1).time>=all[0].time-duration[int])await commitHistoryRows(rows,id);}const next=rows[0].time*1000-1;if(next>=candleEnd){candleNote='API 페이지 진행 불가';break;}candleEnd=next;if(candleEnd<=0){candleNote='이력 끝';break;}if(globalThis.ChartWorkspace?.isMulti()){candleNote='최근 구간 · 과거 이동 시 추가 조회';break;}await pause(ex==='BINGX'?1150:350,signal);}
+ try{for(;;){const rows=uniqueSorted(await candlePage(ex,symbol,int,candleEnd,signal)).filter(c=>c.time*1000<=candleEnd);if(id!==run)return;signal.throwIfAborted();if(!rows.length){candleNote='API 이력 끝';break;}chunks.push(rows);count+=rows.length;status(`${ex} ${symbol} · 캔들 ${count.toLocaleString()}봉 수집 중`);if(chunks.length===1){const view=chartDateFocus?.id===run?captureChartView():null;all=ChartData.mergeHistory(all,rows);rates=FundingEngine.merge(rates,(fundingSession?.latestRows??[]).filter(f=>f.time>=all[0].time));rebuild();if(view)restoreChartView(view,false);else openSavedChartView();restorePaneScales();}else if(!changingWindow){const range=chart.timeScale().getVisibleLogicalRange();if(range&&windowStart+range.from<80&&rows.at(-1).time>=all[0].time-duration[int])await commitHistoryRows(rows,id);}const next=rows[0].time*1000-1;if(next>=candleEnd){candleNote='API 페이지 진행 불가';break;}candleEnd=next;if(candleEnd<=0){candleNote='이력 끝';break;}if(globalThis.ChartWorkspace?.isMulti()){candleNote='최근 구간 · 과거 이동 시 추가 조회';break;}await pause(ex==='BINGX'?1150:350,signal);}
  }catch(e){candleNote=e.name==='AbortError'?'사용자 중지':e.message;}
  if(id!==run)return;const collectedView=captureChartView();all=ChartData.mergeHistory(all,chunks.flat());if(!all.length){busy=false;renderFundingBoard();signalSidebar?.publish();return status(`${ex}: ${candleNote||'해당 심볼 데이터 없음'}`,true);}rebuild();restoreChartView(collectedView,false);if(!await settleChartView(id))return;
  if(!signal.aborted){let cursor=ex==='BINANCE'?all[0].time*1000:Date.now(),parts=[],previous=-1;
