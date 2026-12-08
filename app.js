@@ -1920,7 +1920,7 @@ function loadInputMarket(){
 }
 globalThis.ChartWorkspace?.bind({
  workspace:chartWorkspace,host:rulerHost,symbolButton:chartSymbolLabel,touchLayout:applyTouchLayout,canPageSwipe,
- drawingTool:id=>chartDrawings.setTool(id),favoritesHost:host=>chartDrawings.setFavoritesHost(host),
+ drawingTool:id=>chartDrawings.toggleTool(id),favoritesHost:host=>chartDrawings.setFavoritesHost(host),
  favoritesTarget:(index,id)=>chartDrawings.setFavoritesTarget(index,id),favoritesSnapshot:()=>chartDrawings.favoritesSnapshot(),
  favoritesState:state=>chartDrawings.syncFavorites(state),applyFavoriteEdit:command=>chartDrawings.applyFavoriteEdit(command),
  signalSnapshot:localSignalSnapshot,signalCommand:applySignalCommand,

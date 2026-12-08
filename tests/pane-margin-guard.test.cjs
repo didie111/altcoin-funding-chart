@@ -25,3 +25,8 @@ test('timeframe changes join undo/redo in the order they happened',()=>{
  assert.ok(H.canUndo());H.undo();assert.deepEqual(loads,['1m']);T.record(m('1m'));assert.equal(T.past.length,1,'applying an undo must not record a new step');
  H.undo();T.record(m('4h'));assert.deepEqual(loads,['1m','4h']);assert.ok(!H.canUndo());H.redo();T.record(m('1m'));assert.deepEqual(loads,['1m','4h','1m']);
  T.record({ex:'BINANCE',symbol:'ETH',int:'5m'});assert.equal(T.past.length,1,'switching coins is not a timeframe step');});
+test('pressing the tool in use again turns it off (toolbar, favorites, split cells)',()=>{
+ const d=fs.readFileSync(path.join(__dirname,'..','chart-drawings.js'),'utf8');
+ assert.match(d,/toggleTool\(id\)\{if\(E\.catalog\[id\]&&this\.tool===id&&!\['cross','pointer'\]\.includes\(id\)\)\{this\.setTool\('cross'\)/);
+ assert.match(d,/\(\)=>this\.toggleTool\(this\.activeGroup\.get\(group\)\)/);assert.match(d,/if\(!this\.api\.drawOnActive\?\.\(id\)\)this\.toggleTool\(id\)/);
+ assert.match(source,/drawingTool:id=>chartDrawings\.toggleTool\(id\)/);});

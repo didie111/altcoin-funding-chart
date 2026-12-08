@@ -44,6 +44,8 @@ class ChartDrawings {
  blockUI(node){node.dataset.drawingUi='true';for(const type of ['pointerdown','dblclick','wheel'])node.addEventListener(type,e=>e.stopPropagation());}
  changed(){if(!this.store.persist())this.api.status('브라우저 저장 공간이 부족해 그리기를 저장하지 못했습니다.',true);this.api.schedule();this.refreshUI();}
  sync(){const market=this.api.market(),key=market?market.ex+':'+market.symbol:'';if(key&&this.store.switchMarket(key)){this.cancel();this.selected=null;this.closeMenu();}if(market?.id!==this.marketRun){this.marketRun=market?.id;this.measurement=null;this.cancel();}}
+ // 도구 모음·즐겨찾기에서 지금 쓰고 있는(프리뷰가 보이는) 도구를 다시 누르면 사용을 해제하고 십자선으로 돌아갑니다(트레이딩뷰와 같음).
+ toggleTool(id){if(E.catalog[id]&&this.tool===id&&!['cross','pointer'].includes(id)){this.setTool('cross');this.api.status(E.catalog[id].name+' 사용 해제');return;}this.setTool(id);}
  setTool(id){if(!E.catalog[id])return;this.api.beforeTool();this.cancel();this.tool=id;this.closeMenu();const def=E.catalog[id];
   // 터치 화면: 그리기 도구를 고르면 십자선(조준점)을 띄웁니다. 손가락을 끈 만큼 십자선이 움직이고, 탭하면 그 자리에 점이 찍힙니다.
   this.aim=def.points>0&&globalThis.matchMedia?.('(pointer: coarse)')?.matches===true?{x:null,y:null}:null;this.activeGroup.set(def.group,id);this.api.interaction();this.api.cursor(id);this.api.toolChanged?.(id);this.host.dataset.drawingCursor=id;this.host.style.cursor=['cross','pointer'].includes(id)?(id==='pointer'?'default':'crosshair'):id==='eraser'?'cell':id==='dot'?'crosshair':'crosshair';this.refreshUI();this.api.status(def.points===0?def.name: def.name+' · '+(def.points===1?'위치를 클릭하세요':def.points<0?'드래그해 그리세요':def.points===99?'점을 클릭해 연결 · 더블클릭 또는 Enter로 완료':def.points+'개 지점을 클릭하거나 드래그하세요')+' · Esc 취소');}
@@ -51,9 +53,9 @@ class ChartDrawings {
  buildRail(){
   this.rail=document.getElementById('drawingToolbar');this.rail.setAttribute('role','toolbar');this.rail.setAttribute('aria-label','그리기 도구');this.blockUI(this.rail);
   const scroll=document.createElement('div');scroll.className='drawing-rail-scroll';this.rail.append(scroll);
-  for(const [group,title,id] of E.groups){const row=document.createElement('div');row.className='drawing-tool-group';const main=button(E.catalog[id].name,id,()=>this.setTool(this.activeGroup.get(group)));main.dataset.drawingGroup=group;main.dataset.drawingTool=id;const menu=button(title+' 메뉴','',e=>this.openTools(group,e.currentTarget),'drawing-group-menu');menu.innerHTML='‹';row.append(main,menu);scroll.append(row);}
+  for(const [group,title,id] of E.groups){const row=document.createElement('div');row.className='drawing-tool-group';const main=button(E.catalog[id].name,id,()=>this.toggleTool(this.activeGroup.get(group)));main.dataset.drawingGroup=group;main.dataset.drawingTool=id;const menu=button(title+' 메뉴','',e=>this.openTools(group,e.currentTarget),'drawing-group-menu');menu.innerHTML='‹';row.append(main,menu);scroll.append(row);}
   const divider=document.createElement('div');divider.className='drawing-divider';scroll.append(divider);
-  for(const id of ['ruler','zoom']){const b=button(E.catalog[id].name,id,()=>this.setTool(id),'drawing-utility');b.dataset.drawingTool=id;if(id==='ruler'){const row=document.createElement('div');row.className='drawing-tool-group';b.className='drawing-ruler-tool';const settings=button('줄자 설정','settings',()=>this.api.rulerColors.open(),'drawing-group-menu');settings.id='drawingRulerColors';settings.innerHTML='‹';row.append(b,settings);scroll.append(row);}else scroll.append(b);}
+  for(const id of ['ruler','zoom']){const b=button(E.catalog[id].name,id,()=>this.toggleTool(id),'drawing-utility');b.dataset.drawingTool=id;if(id==='ruler'){const row=document.createElement('div');row.className='drawing-tool-group';b.className='drawing-ruler-tool';const settings=button('줄자 설정','settings',()=>this.api.rulerColors.open(),'drawing-group-menu');settings.id='drawingRulerColors';settings.innerHTML='‹';row.append(b,settings);scroll.append(row);}else scroll.append(b);}
   this.magnet=button('자석: 끄기','magnet',()=>{this.preferences.magnet=(this.preferences.magnet+1)%3;this.savePreferences();this.refreshUI();},'drawing-utility');this.magnet.id='drawingMagnet';scroll.append(this.magnet);
   this.stay=button('그리기 모드 유지','stay',()=>{this.preferences.stay=!this.preferences.stay;this.savePreferences();this.refreshUI();},'drawing-utility');this.stay.id='drawingStay';scroll.append(this.stay);
   this.lockAll=button('모든 그리기 잠금','lock',()=>{this.cancel();this.store.commit({...this.store.state,locked:!this.store.state.locked});this.changed();},'drawing-utility');this.lockAll.id='drawingLockAll';scroll.append(this.lockAll);
@@ -102,7 +104,7 @@ class ChartDrawings {
  renderFavorites(){
   const bar=this.favorites;if(!bar)return;const scroll=bar.scrollLeft;bar.replaceChildren();
   const handle=button('즐겨찾기 도구 모음 이동','',null,'drawing-grip');handle.innerHTML='⠿';bar.append(handle);this.bindDrag(handle,bar);
-  for(const id of this.preferences.favorites){const b=button(E.catalog[id].name+' 선택',id,()=>{if(!this.api.drawOnActive?.(id))this.setTool(id);});b.dataset.drawingTool=id;bar.append(b);}
+  for(const id of this.preferences.favorites){const b=button(E.catalog[id].name+' 선택',id,()=>{if(!this.api.drawOnActive?.(id))this.toggleTool(id);});b.dataset.drawingTool=id;bar.append(b);}
   if(!this.preferences.favorites.length){const hint=document.createElement('span');hint.className='drawing-empty-favorites';hint.textContent='도구 메뉴의 ☆로 추가';bar.append(hint);}bar.scrollLeft=scroll;this.placeFavorites();
  }
  placeFavorites(){
