@@ -34,7 +34,7 @@ test('touch screens let the price axis shrink to its labels; desktop keeps the 1
   const app = read('app.js');
   const source = app.slice(app.indexOf('let compactTouchAxis=null;'), app.indexOf('function endRulerDrag()'));
   const applied = [];
-  const ctx = {pageTouchScroll: false, compactTouchOverview: false, compactAxisLabels: false, rulerInteraction() {}, schedule() {},
+  const ctx = {pageTouchScroll: false, compactTouchOverview: false, compactAxisLabels: false, rulerInteraction() {}, queueMicrotask: fn => fn(), schedule() {},
     chart: {applyOptions: o => applied.push(o)}};
   vm.createContext(ctx);
   vm.runInContext(source + ';this.layout=applyTouchLayout;this.labels=()=>compactAxisLabels;', ctx);
@@ -283,4 +283,21 @@ test('the selected-drawing edit bar keeps a user position inside the chart and r
   const css = read('chart-drawings.css');
   assert.match(css, /\.drawing-floating\{z-index:55\}/, 'floating bars stay above pane separators (z 50) and below menus (z 60)');
   assert.match(read('chart-drawings.js'), /makeDialogMovable\(this\.dialog,'settingsDialogPosition'\);this\.makeDialogMovable\(document\.getElementById\('rulerColorsDialog'\),'rulerDialogPosition'\)/);
+});
+
+test('phone split view: a vertical swipe on the right price scale scrolls the page instead of stretching it', () => {
+  const app = read('app.js');
+  const source = app.slice(app.indexOf('function axisSwipeScrollsPage()'), app.indexOf('function rulerInteraction(){'));
+  const ctx = {pageTouchScroll: true, compactTouchOverview: true, rulerWheelActive: () => false, chartDrawings: {capturesChart: () => false},
+    rulerHost: {getBoundingClientRect: () => ({left: 0, top: 0, width: 190, height: 380})}, chart: {timeScale: () => ({width: () => 130, height: () => 26})}};
+  vm.createContext(ctx);
+  vm.runInContext(source + ';this.can=canPageSwipe;', ctx);
+  assert.equal(ctx.can({clientX: 160, clientY: 100}), true, 'price scale column scrolls the page');
+  assert.equal(ctx.can({clientX: 60, clientY: 100}), false, 'the chart body keeps its gestures');
+  assert.equal(ctx.can({clientX: 160, clientY: 370}), false, 'the time scale row is not a scroll strip');
+  ctx.compactTouchOverview = false;
+  assert.equal(ctx.can({clientX: 160, clientY: 100}), false, 'single chart keeps price-scale stretching');
+  ctx.compactTouchOverview = true; ctx.pageTouchScroll = false;
+  assert.equal(ctx.can({clientX: 160, clientY: 100}), false, 'full screen keeps price-scale stretching');
+  assert.match(app, /axisPressedMouseMove:\{time:!active,price:!axisSwipeScrollsPage\(\)\}/);
 });
