@@ -1330,7 +1330,7 @@ async function jumpToChartDate(target,signal,interval=loadedMarket?.int){
 }
 
 async function loadData(options={}){const dateTarget=Number.isFinite(options.dateTarget)?options.dateTarget:null;if(options.timeframe&&duration[options.timeframe])$('intervalSelect').value=options.timeframe;try{thresholds();}catch(e){if(dateTarget!==null)throw e;return status(e.message,true);}const symbol=$('symbolInput').value.trim().toUpperCase();if(!/^[A-Z0-9_-]+$/.test(symbol)){if(dateTarget!==null)throw Error('유효한 심볼을 입력하세요.');return status('유효한 심볼을 입력하세요.',true);}
- chartDateFocus=null;clearLocationGuide();if(dateTarget===null)dateNavigation?.cancel();navigationController?.abort();navigationController=new AbortController();controller?.abort();controller=new AbortController();const signal=controller.signal,id=++run,ex=$('exchangeSelect').value,int=$('intervalSelect').value;loadedMarket={ex,symbol,int,id};globalThis.ChartWorkspace?.marketChanged(loadedMarket);if(typeof renderChartChange==='function')renderChartChange();historyState={id,buffer:[],pending:new Set(),exhausted:new Set()};$('historyLoading').hidden=true;chartSymbolLabel.textContent=FundingEngine.contract(ex,symbol);if(chartSymbolLabel.dataset)chartSymbolLabel.dataset.base=String(symbol).replace(/[-_]?USDT?$/i,'')||symbol;chartSymbolLabel.title=ex+' · '+chartSymbolLabel.textContent+' · '+$('intervalSelect').selectedOptions[0].text;busy=true;clearRuler();selectedSignal=null;for(const s of paneScaleSeries)resetCustomPriceRange(s);all=[];rates=[];signals=[];mapped.clear();strategySignals=[];signalFundingPage=0;candles.setData([]);volume?.setData([]);funding?.setData([]);settlementCycle?.setData([]);cycleMarkers?.setMarkers([]);studyPanels?.clearData();cycleHistory=[];cycleTransitions=[];cycleValues.clear();cycleFast=new Uint8Array(0);officialCycle=null;otherCycles=[];unmappedFunding=[];cycleCaption.textContent='정산 주기: 이력 수집 중';cycleBadge.hidden=true;markers.setMarkers([]);renderList();
+ chartDateFocus=null;clearLocationGuide();if(dateTarget===null)dateNavigation?.cancel();navigationController?.abort();navigationController=new AbortController();controller?.abort();controller=new AbortController();const signal=controller.signal,id=++run,ex=$('exchangeSelect').value,int=$('intervalSelect').value;loadedMarket={ex,symbol,int,id};globalThis.timeframeUndo?.record(loadedMarket);globalThis.ChartWorkspace?.marketChanged(loadedMarket);if(typeof renderChartChange==='function')renderChartChange();historyState={id,buffer:[],pending:new Set(),exhausted:new Set()};$('historyLoading').hidden=true;chartSymbolLabel.textContent=FundingEngine.contract(ex,symbol);if(chartSymbolLabel.dataset)chartSymbolLabel.dataset.base=String(symbol).replace(/[-_]?USDT?$/i,'')||symbol;chartSymbolLabel.title=ex+' · '+chartSymbolLabel.textContent+' · '+$('intervalSelect').selectedOptions[0].text;busy=true;clearRuler();selectedSignal=null;for(const s of paneScaleSeries)resetCustomPriceRange(s);all=[];rates=[];signals=[];mapped.clear();strategySignals=[];signalFundingPage=0;candles.setData([]);volume?.setData([]);funding?.setData([]);settlementCycle?.setData([]);cycleMarkers?.setMarkers([]);studyPanels?.clearData();cycleHistory=[];cycleTransitions=[];cycleValues.clear();cycleFast=new Uint8Array(0);officialCycle=null;otherCycles=[];unmappedFunding=[];cycleCaption.textContent='정산 주기: 이력 수집 중';cycleBadge.hidden=true;markers.setMarkers([]);renderList();
  $('coverage').textContent='선택 거래소 USDT 무기한 선물 · 제공 가능한 이력 끝까지 수집 · 과거 구간은 날짜로 이동(Alt+G) 또는 하단 슬라이더로 이동 · 전체 이력은 계속 수집';
  status(`${ex} ${symbol} · 과거 이력 수집 시작`);startFundingUpdates(ex,symbol,int,id);
  const context={ex,symbol,int,id,signal};
@@ -1367,13 +1367,37 @@ for(const id of ['warnThresh','extThresh'])$(id).addEventListener('blur',()=>set
 for(const id of ['warnThresh','extThresh'])$(id).onchange=()=>{const target=thresholdTarget??globalThis.ChartWorkspace?.activeCell?.()??0;thresholdTarget=null;try{const value=thresholdInput();if(target>0&&globalThis.ChartWorkspace?.setActiveThresholds?.(value,target)){status((target+1)+'번 차트에 경고값 적용: 1차 '+value.warn+'% · 극단 '+value.ext+'%');return;}applyThresholds(value);}catch(e){status(e.message,true);syncThresholdInputs();}};
 syncThresholdInputs();
 
+// [실행 취소/다시 실행: 타임프레임] 트레이딩뷰처럼 1분봉 → 3분봉으로 바꾼 뒤 실행 취소하면 1분봉으로, 다시 실행하면 3분봉으로 돌아갑니다.
+// 그리기·지표 변경과 함께 "일어난 순서대로" 되돌리도록 같은 시각 도장(DrawingEngine.stamp)을 씁니다. 분할 칸은 칸마다 따로 기록합니다.
+var timeframeUndo={past:[],future:[],last:null,pending:null,
+ stamp(){return globalThis.DrawingEngine?.stamp?.()??Date.now();},
+ record(market){const key=market.ex+'|'+market.symbol,prev=this.last;this.last={key,int:market.int};
+  if(this.pending){const expected=this.pending;this.pending=null;if(expected===market.int)return;}
+  if(!prev||prev.key!==key||prev.int===market.int)return;
+  this.past.push({before:prev.int,after:market.int,at:this.stamp()});if(this.past.length>100)this.past.shift();this.future=[];
+  if(typeof chartDrawings!=='undefined')chartDrawings?.refreshUI?.();},
+ canUndo(){return this.past.length>0;},canRedo(){return this.future.length>0;},
+ lastAt(){return this.past.at(-1)?.at||0;},lastUndoneAt(){return this.future.at(-1)?.undoneAt||0;},
+ apply(int){if(!duration[int])return;this.pending=int;void loadData({timeframe:int}).catch(error=>{if(error?.name!=='AbortError')status(error.message,true);});},
+ undo(){const a=this.past.pop();if(!a)return false;a.undoneAt=this.stamp();this.future.push(a);this.apply(a.before);return true;},
+ redo(){const a=this.future.pop();if(!a)return false;this.past.push(a);this.apply(a.after);return true;},
+ label(int){const o=Array.from($('intervalSelect').options).find(x=>x.value===int);return o?.text||int;}};
+// 그리기 도구의 실행 취소 버튼이 쓰는 기록: 지표 변경 + 타임프레임 변경 중 가장 최근 것을 고릅니다.
+const chartHistory={
+ sources(){return [studyPanels,timeframeUndo].filter(Boolean);},
+ canUndo(){return this.sources().some(s=>s.canUndo());},canRedo(){return this.sources().some(s=>s.canRedo());},
+ latest(can,at){let best=null;for(const s of this.sources())if(s[can]()&&(!best||s[at]()>best[at]()))best=s;return best;},
+ lastAt(){return this.latest('canUndo','lastAt')?.lastAt()||0;},lastUndoneAt(){return this.latest('canRedo','lastUndoneAt')?.lastUndoneAt()||0;},
+ undoLabel(){const s=this.latest('canUndo','lastAt');return s===timeframeUndo?'타임프레임 실행 취소 → '+timeframeUndo.label(s.past.at(-1).before):'지표 변경 실행 취소';},
+ redoLabel(){const s=this.latest('canRedo','lastUndoneAt');return s===timeframeUndo?'타임프레임 다시 실행 → '+timeframeUndo.label(s.future.at(-1).after):'지표 변경 다시 실행';},
+ undo(){return this.latest('canUndo','lastAt')?.undo()||false;},redo(){return this.latest('canRedo','lastUndoneAt')?.redo()||false;}};
 // 지표 패널 매니저 (indicators.js) — 모든 함수/변수 정의가 끝난 뒤 생성
 studyPanels=new StudyPanelManager();buildFundingCards();
 rulerColors.bind({workspace:chartWorkspace,buttonAfter:rulerBtn,onChange:()=>{chartDrawings?.setRulerLocked(rulerColors.isLocked());schedule();},onStatus:status});
 // 상단 "보기 설정" 줄 끝에 ☀ 밝은 모드 / 🌙 어두운 모드 버튼(분할 칸 안에서는 만들지 않음)
 if(globalThis.ChartTheme&&!globalThis.ChartWorkspace?.embedded)ChartTheme.bindToggle($('btnIndicators').parentElement);
 chartDrawings=bindChartDrawings({
- host:rulerHost,workspace:chartWorkspace,chart,rulerColors,rulerButton:rulerBtn,embedded:globalThis.ChartWorkspace?.embedded,history:()=>studyPanels,
+ host:rulerHost,workspace:chartWorkspace,chart,rulerColors,rulerButton:rulerBtn,embedded:globalThis.ChartWorkspace?.embedded,history:()=>chartHistory,
  drawOnActive:id=>globalThis.ChartWorkspace?.drawOnActive(id),toolChanged:id=>globalThis.ChartWorkspace?.drawingToolChanged(id),
  editFavorite:command=>globalThis.ChartWorkspace?.editFavorite(command),favoritesChanged:()=>globalThis.ChartWorkspace?.favoritesChanged(),
  data:()=>all,market:()=>loadedMarket,windowStart:()=>windowStart,step:()=>duration[loadedMarket?.int]||60,

@@ -15,3 +15,13 @@ test('touch users pin the bottom-pane navigation with a single tap instead of a 
  assert.match(source,/e\.pointerType==='touch'\|\|e\.pointerType==='pen'/);
  const css=fs.readFileSync(path.join(__dirname,'..','chart-workspace.css'),'utf8');
  assert.match(css,/\.chart-touch-device #chartNavigation button\{width:32px/);assert.match(css,/\.chart-touch-overview #chartNavigation button\{width:22px/);});
+test('timeframe changes join undo/redo in the order they happened',()=>{
+ assert.match(source,/globalThis\.timeframeUndo\?\.record\(loadedMarket\)/);assert.match(source,/history:\(\)=>chartHistory/);
+ const start=source.indexOf('var timeframeUndo=');const end=source.indexOf('// 지표 패널 매니저 (indicators.js)');let clock=0;const loads=[];
+ const context={globalThis:{DrawingEngine:{stamp:()=>++clock}},duration:{'1m':60,'3m':180,'4h':14400},loadData:o=>{loads.push(o.timeframe);return Promise.resolve();},status(){},$:()=>({options:[]}),studyPanels:null,chartDrawings:null};
+ vm.createContext(context);vm.runInContext(source.slice(start,end)+';globalThis.T=timeframeUndo;globalThis.H=chartHistory;',context);
+ const T=context.globalThis.T,H=context.globalThis.H,m=int=>({ex:'BINANCE',symbol:'BTC',int});
+ T.record(m('4h'));T.record(m('1m'));T.record(m('3m'));assert.equal(T.past.length,2);
+ assert.ok(H.canUndo());H.undo();assert.deepEqual(loads,['1m']);T.record(m('1m'));assert.equal(T.past.length,1,'applying an undo must not record a new step');
+ H.undo();T.record(m('4h'));assert.deepEqual(loads,['1m','4h']);assert.ok(!H.canUndo());H.redo();T.record(m('1m'));assert.deepEqual(loads,['1m','4h','1m']);
+ T.record({ex:'BINANCE',symbol:'ETH',int:'5m'});assert.equal(T.past.length,1,'switching coins is not a timeframe step');});

@@ -343,3 +343,16 @@ body:not(.chart-layout-four) #chartSymbolLabel{max-width:230px}
 .chart-touch-device #chartNavigation{z-index:10!important}
 .chart-touch-overview #chartNavigation{gap:1px!important;padding:1px!important}
 .chart-touch-overview #chartNavigation button{width:22px!important;height:26px!important;font-size:15px!important;line-height:24px!important}
+/* 실행 취소(↶)/다시 실행(↷): 누를 수 있으면 화살표를 굵고 밝게, 누를 수 없으면 가늘고 흐리게 — 한눈에 구분 */
+#drawingHistoryControls :is(#drawingUndo,#drawingRedo):not(:disabled) svg{stroke-width:2.7px!important}
+#drawingHistoryControls :is(#drawingUndo,#drawingRedo):not(:disabled){color:#f8fafc!important;opacity:1!important}
+#drawingHistoryControls :is(#drawingUndo,#drawingRedo):disabled svg{stroke-width:1.2px!important}
+#drawingHistoryControls :is(#drawingUndo,#drawingRedo):disabled{opacity:.4!important}
+html[data-theme="light"] #drawingHistoryControls :is(#drawingUndo,#drawingRedo):not(:disabled){color:#0f172a!important}
+/* 좁은 분할 칸에 떠 있는 작은 ↶/↷ 버튼은 상자째 흐려지지 않게(위치가 늘 보이도록) 화살표만 가늘고 회색으로 */
+@container (max-width:330px){:is(.chart-embedded,.chart-quad) #drawingHistoryControls :is(#drawingUndo,#drawingRedo):disabled{opacity:1!important;color:#64748b!important}}
+/* PC 좁은 분할 칸: 왼쪽 그리기 도구 막대(40px)의 ☆ 버튼이 ↶ 버튼을 가리던 문제 — 도구 막대 오른쪽으로 비켜 둠 (휴대폰 칸은 도구 막대가 없어 그대로) */
+@container (max-width:330px){
+ html.chart-embedded:not(.chart-touch-overview) #drawingHistoryControls #drawingUndo,html:not(.chart-touch-overview) .chart-quad #drawingHistoryControls #drawingUndo{left:44px}
+ html.chart-embedded:not(.chart-touch-overview) #drawingHistoryControls #drawingRedo,html:not(.chart-touch-overview) .chart-quad #drawingHistoryControls #drawingRedo{left:73px}
+}
