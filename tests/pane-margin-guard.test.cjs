@@ -10,3 +10,8 @@ test('marker margins shrink on a squeezed pane so the price scale never flips',(
   if(height>0)assert.ok(Math.abs(out.margins.above/out.margins.below-40/30)<1e-9);}});
 test('infos without margins pass through untouched',()=>{const clamp=load();const info={priceRange:{minValue:1,maxValue:2}};assert.equal(clamp(series(10),info),info);assert.equal(clamp(series(10),null),null);});
 test('the guard wraps every primitive attached to any series',()=>{assert.match(source,/proto\.attachPrimitive=function\(primitive\)/);assert.ok(source.indexOf('proto.__marginGuard=true')<source.indexOf('LC.createSeriesMarkers('));});
+test('touch users pin the bottom-pane navigation with a single tap instead of a long press',()=>{
+ assert.match(source,/hoveredPaneIndex===bottomPane\.index \|\| navTouchPinned/);
+ assert.match(source,/e\.pointerType==='touch'\|\|e\.pointerType==='pen'/);
+ const css=fs.readFileSync(path.join(__dirname,'..','chart-workspace.css'),'utf8');
+ assert.match(css,/\.chart-touch-device #chartNavigation button\{width:32px/);assert.match(css,/\.chart-touch-overview #chartNavigation button\{width:22px/);});

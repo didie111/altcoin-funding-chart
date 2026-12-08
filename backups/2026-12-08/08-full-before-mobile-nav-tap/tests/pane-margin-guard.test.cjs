@@ -1,0 +1,12 @@
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('fs');const path=require('path');const vm=require('vm');
+const source=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+function load(){const start=source.indexOf('function clampAutoscaleMargins(');const end=source.indexOf('// indicators.js(StudyPanelManager)');assert.ok(start>0&&end>start);
+ const context={};vm.createContext(context);vm.runInContext(source.slice(start,end).replace(/\(\(\)=>\{const proto=[\s\S]*$/,''),context);return context.clampAutoscaleMargins;}
+const series=(height,top=.2,bottom=.1)=>({getPane:()=>({getHeight:()=>height}),priceScale:()=>({options:()=>({scaleMargins:{top,bottom}})})});
+test('marker margins stay unchanged when the pane is tall enough',()=>{const clamp=load();const info={priceRange:null,margins:{above:24,below:24}};assert.equal(clamp(series(300),info),info);});
+test('marker margins shrink on a squeezed pane so the price scale never flips',()=>{const clamp=load();
+ for(const height of [120,60,30,8,0]){const out=clamp(series(height),{priceRange:null,margins:{above:40,below:30}});const usable=height*(1-.3);
+  assert.ok(out.margins.above+out.margins.below<=usable*.5+1e-9,`height ${height}`);assert.ok(usable-out.margins.above-out.margins.below>=0);
+  if(height>0)assert.ok(Math.abs(out.margins.above/out.margins.below-40/30)<1e-9);}});
+test('infos without margins pass through untouched',()=>{const clamp=load();const info={priceRange:{minValue:1,maxValue:2}};assert.equal(clamp(series(10),info),info);assert.equal(clamp(series(10),null),null);});
+test('the guard wraps every primitive attached to any series',()=>{assert.match(source,/proto\.attachPrimitive=function\(primitive\)/);assert.ok(source.indexOf('proto.__marginGuard=true')<source.indexOf('LC.createSeriesMarkers('));});

@@ -659,11 +659,28 @@ function placeChartNavigation(){
   const bottomPane = layout.reduce((a, b) => (b.bottom > a.bottom ? b : a));
   const bottom = bottomPane.bottom;
   const range = chart.timeScale().getVisibleLogicalRange();
-  const hovered=hoveredPaneIndex===bottomPane.index || Boolean(chartNavigation.querySelector(':focus-visible'));
+  const hovered=hoveredPaneIndex===bottomPane.index || navTouchPinned || Boolean(chartNavigation.querySelector(':focus-visible'));
   setStyle(chartNavigation, 'display', all.length&&range&&hovered ? 'flex' : 'none');
   setStyle(chartNavigation, 'left', Math.max(8, chart.timeScale().width() - 8) + 'px');
-  setStyle(chartNavigation, 'top', Math.max(4, bottom - 32) + 'px');
+  setStyle(chartNavigation, 'top', Math.max(4, bottom - (chartNavigation.offsetHeight || 26) - 6) + 'px');
 }
+// [휴대폰] 맨 아래 패널 이동 버튼(-, +, <, >, R): 꾹 누르고 있지 않아도 되게 "한 번 톡"으로 켜고 끕니다.
+// 맨 아래 패널을 짧게 톡 → 버튼이 계속 보임(한 손으로 바로 누를 수 있음). 다시 톡하거나 다른 패널·차트 밖을 톡하면 숨김.
+// 마우스(PC)는 지금처럼 올려 둘 때만 보입니다.
+var navTouchPinned=false;
+(()=>{let tap=null;const touchLike=e=>e.pointerType==='touch'||e.pointerType==='pen';
+ const setPinned=value=>{if(navTouchPinned===value)return;navTouchPinned=value;schedule();};
+ rulerHost.addEventListener('pointerdown',e=>{if(!touchLike(e))return;tap=e.isPrimary?{id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp}:null;},{capture:true});
+ rulerHost.addEventListener('pointercancel',()=>{tap=null;},{capture:true});
+ rulerHost.addEventListener('pointerup',e=>{const start=tap;tap=null;if(!start||start.id!==e.pointerId||!touchLike(e))return;
+  if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>10||e.timeStamp-start.t>600)return;
+  if(e.target instanceof Element&&e.target.closest('#chartNavigation'))return;
+  if(e.target instanceof Element&&e.target.closest('[data-chart-nav],[data-panel-ui],[data-drawing-ui],[data-pane-scale],[data-chart-identity],[data-chart-fullscreen],button,input,select,a')){setPinned(false);return;}
+  const box=rulerHost.getBoundingClientRect(),y=e.clientY-box.top,layout=getPaneLayout().filter(p=>p.height>1);if(!layout.length)return;
+  const bottomPane=layout.reduce((a,b)=>(b.bottom>a.bottom?b:a)),pane=getPaneInfoAtY(y);
+  setPinned(Boolean(pane&&pane.index===bottomPane.index&&!navTouchPinned));},{capture:true});
+ document.addEventListener('pointerdown',e=>{if(navTouchPinned&&touchLike(e)&&!(e.target instanceof Node&&rulerHost.contains(e.target)))setPinned(false);},{capture:true});
+})();
 
 // 지표 이름 접기/펼치기 (TradingView의 "^" 버튼). 상태는 새로고침 후에도 유지됩니다.
 const LEGEND_KEY = 'funding-chart-legend-collapsed';

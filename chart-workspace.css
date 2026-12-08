@@ -336,3 +336,10 @@ body:not(.chart-layout-four) #chartSymbolLabel{max-width:230px}
 #unified-chart.pane-resizing{cursor:row-resize}
 /* 휴대폰: 손가락으로 잡기 쉽게 잡는 띠를 9px → 15px(지표 이름·A/L 버튼과 겹치지 않을 만큼) */
 .chart-touch-device #unified-chart td[colspan="3"]>div:last-child{top:-8px!important;height:15px!important}
+
+/* 휴대폰: 맨 아래 패널 이동 버튼(-, +, <, >, R)을 손가락으로 누르기 쉽게 키움 (분할 칸에서는 조금 작게) */
+.chart-touch-device #chartNavigation{gap:4px!important;padding:3px!important}
+.chart-touch-device #chartNavigation button{width:32px!important;height:30px!important;font-size:18px!important;line-height:28px!important;touch-action:manipulation}
+.chart-touch-device #chartNavigation{z-index:10!important}
+.chart-touch-overview #chartNavigation{gap:1px!important;padding:1px!important}
+.chart-touch-overview #chartNavigation button{width:22px!important;height:26px!important;font-size:15px!important;line-height:24px!important}
