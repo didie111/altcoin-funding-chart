@@ -189,8 +189,8 @@
   }
   // 차트(캔들 배경·눈금·글자) 색. 캔들 초록/빨강은 두 모드 모두 같습니다.
   const chartColors = {
-    dark: {background: '#111827', text: '#9ca3af', grid: '#1f2937', border: '#374151', separator: '#374151', separatorHover: '#4b5563', crosshairLabel: '#374151'},
-    light: {background: '#ffffff', text: '#475569', grid: '#eef2f7', border: '#cbd5e1', separator: '#cbd5e1', separatorHover: '#94a3b8', crosshairLabel: '#475569'}
+    dark: {background: '#111827', text: '#9ca3af', grid: '#1f2937', border: '#374151', separator: '#374151', separatorHover: 'rgba(59, 130, 246, 0.45)', crosshairLabel: '#374151'},
+    light: {background: '#ffffff', text: '#475569', grid: '#eef2f7', border: '#cbd5e1', separator: '#cbd5e1', separatorHover: 'rgba(37, 99, 235, 0.35)', crosshairLabel: '#475569'}
   };
   function chartOptions(theme = current) {
     const c = chartColors[theme === 'light' ? 'light' : 'dark'];

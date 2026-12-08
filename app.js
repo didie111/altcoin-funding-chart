@@ -30,6 +30,12 @@ let volume=chart.addSeries(LC.HistogramSeries,{priceFormat:{type:'volume'},lastV
 let funding=chart.addSeries(LC.HistogramSeries,{priceFormat:{type:'custom',minMove:0.000001,formatter:v=>ChartData.fundingPercent(v,compactAxisLabels?4:6)},lastValueVisible:false},2);
 function fundingLiveOptions(){return {color:'#fbbf24',lineWidth:2,lineStyle:LC.LineStyle.Dashed,title:'현재',priceFormat:{type:'custom',minMove:.000001,formatter:v=>ChartData.fundingPercent(v,compactAxisLabels?4:6)},lastValueVisible:true,priceLineVisible:true,priceLineStyle:LC.LineStyle.Dashed,pointMarkersVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:original=>{const info=original();return info?.priceRange?{...info,priceRange:{minValue:Math.min(0,info.priceRange.minValue),maxValue:Math.max(0,info.priceRange.maxValue)}}:null;}};}
 let fundingLive=chart.addSeries(LC.LineSeries,fundingLiveOptions(),2);
+// 지표 사이 가로 구분선: 누르고 있는 동안(마우스·터치) 파란 선과 "⇕ 높이 조절" 표시로 선택된 것을 보여 줍니다.
+(()=>{const host=$('unified-chart');let active=null;
+ const end=()=>{if(!active)return;active.classList.remove('pane-separator-active');host.classList.remove('pane-resizing');active=null;};
+ host.addEventListener('pointerdown',event=>{const td=event.target.closest?.('td[colspan="3"]');if(!td||!host.contains(td))return;end();active=td;td.classList.add('pane-separator-active');host.classList.add('pane-resizing');},{capture:true});
+ for(const type of ['pointerup','pointercancel','blur'])window.addEventListener(type,end,{capture:true});
+})();
 let settlementCycle=chart.addSeries(LC.HistogramSeries,{priceFormat:{type:'custom',minMove:1,formatter:v=>compactAxisLabels?Number(v.toFixed(1))+'h':Number(v.toFixed(2))+'시간'},lastValueVisible:false,priceLineVisible:false},3);
 let cycleMarkers=LC.createSeriesMarkers(settlementCycle,[]);
 chart.panes()[3].setStretchFactor(1.5);

@@ -329,3 +329,10 @@ body:not(.chart-layout-four) #chartSymbolLabel{max-width:230px}
 .theme-toggle button[data-theme=light].active{background:#f59e0b;color:#1f2937;box-shadow:0 0 0 1px #fbbf24,0 2px 8px #f59e0b66}
 .theme-toggle button[data-theme=dark].active{background:#4f46e5;color:#fff;box-shadow:0 0 0 1px #818cf8,0 2px 8px #4f46e566}
 .theme-toggle button:focus-visible{outline:2px solid #60a5fa;outline-offset:1px}
+/* 2026-12-08 지표 사이 가로 구분선: 잡고 있는 동안 파란 선 + "⇕ 높이 조절" 표시(PC·휴대폰) */
+#unified-chart td[colspan="3"].pane-separator-active{background:#3b82f6!important;box-shadow:0 0 0 1px #3b82f6,0 0 10px #3b82f6aa}
+#unified-chart td[colspan="3"].pane-separator-active>div:last-child{background:rgba(59,130,246,.22)!important}
+#unified-chart td[colspan="3"].pane-separator-active::after{content:"⇕ 높이 조절";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:51;padding:2px 9px;border-radius:999px;background:#2563eb;color:#fff;font-size:11px;font-weight:800;line-height:16px;white-space:nowrap;pointer-events:none;box-shadow:0 2px 8px #0008}
+#unified-chart.pane-resizing{cursor:row-resize}
+/* 휴대폰: 손가락으로 잡기 쉽게 잡는 띠를 9px → 15px(지표 이름·A/L 버튼과 겹치지 않을 만큼) */
+.chart-touch-device #unified-chart td[colspan="3"]>div:last-child{top:-8px!important;height:15px!important}

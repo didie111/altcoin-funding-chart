@@ -35,3 +35,15 @@ test('chart canvas colours follow the theme; candles are unchanged', () => {
   assert.match(app, /ChartTheme\.bindToggle\(\$\('btnIndicators'\)\.parentElement\)/);
   assert.match(read('index.html'), /<script src="theme\.js\?v=[^"]+"><\/script>\s*<script>ChartTheme\.init\(document\)/);
 });
+
+test('pane dividers show which one is being dragged (blue line and "⇕ 높이 조절" tag) and a clear hover colour', () => {
+  assert.match(T.chartOptions('dark').layout.panes.separatorHoverColor, /^rgba\(59, 130, 246/);
+  assert.match(T.chartOptions('light').layout.panes.separatorHoverColor, /^rgba\(37, 99, 235/);
+  const app = read('app.js');
+  assert.match(app, /closest\?\.\('td\[colspan="3"\]'\)/);
+  assert.match(app, /classList\.add\('pane-separator-active'\)/);
+  for (const t of ['pointerup', 'pointercancel', 'blur']) assert.ok(app.includes(`'${t}'`), t + ' clears the highlight');
+  const css = read('chart-workspace.css');
+  assert.match(css, /td\[colspan="3"\]\.pane-separator-active::after\{content:"⇕ 높이 조절"/);
+  assert.match(css, /\.chart-touch-device #unified-chart td\[colspan="3"\]>div:last-child\{top:-8px!important;height:15px!important\}/);
+});
