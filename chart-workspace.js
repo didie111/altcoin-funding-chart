@@ -250,6 +250,8 @@
     });
    }else{
     grid=doc.createElement('div');grid.id='chartGrid';firstCell=doc.createElement('section');firstCell.className='chart-cell chart-cell-main selected';firstCell.setAttribute('aria-label','1번 독립 차트');firstCell.append($('chartTopbar'),$('chartBody'));grid.append(firstCell);api.workspace.prepend(grid);
+    // 칸 경계선·차트 아래 가장자리 끌어서 크기 조절(분할 수별 저장)
+    try{win.ChartLayoutResize?.attach?.({grid,workspace:api.workspace,doc});}catch(error){console.warn('화면 크기 조절을 시작하지 못했습니다',error);}
     firstCell.addEventListener('pointerdown',event=>{if(event?.target?.closest?.('#cellIndicatorsBtn'))return;selected(0);},{capture:true,passive:true});firstCell.addEventListener('focusin',event=>{if(event?.target?.closest?.('#cellIndicatorsBtn,.indicator-add-menu'))return;selected(0);});
     try{catalog=win.MarketCatalog.create();}catch{}
     picker=win.SymbolPicker.bind({host:api.workspace,catalog,onSelect:choose});

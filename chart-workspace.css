@@ -525,3 +525,47 @@ html[data-theme="light"] .usd-rate .usd-rate-premium.neg b{background:#fee2e2!im
 html[data-theme="light"] .usd-rate .usd-rate-premium b[data-prem]{color:#475569!important}
 html[data-theme="light"] .usd-rate .usd-rate-premium.pos b[data-prem]{color:#15803d!important}
 html[data-theme="light"] .usd-rate .usd-rate-premium.neg b[data-prem]{color:#b91c1c!important}
+/* ===== 화면 크기 조절(chart-layout-resize.js) ===== */
+/* 칸 사이 경계선: 평소엔 가운데 작은 손잡이만, 마우스를 올리거나 끄는 중엔 파란 선 */
+#chartGrid.chart-grid-custom{display:block!important}
+.chart-split-overlay{position:absolute;inset:0;pointer-events:none;z-index:24}
+.chart-split-overlay[hidden]{display:none}
+.chart-splitter{position:absolute;pointer-events:auto;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none}
+.chart-splitter-row{height:10px;margin-top:-5px;cursor:row-resize}
+.chart-splitter-col{width:10px;margin-left:-5px;cursor:col-resize}
+.chart-splitter::before{content:"";position:absolute;background:transparent;transition:background-color .12s}
+.chart-splitter-row::before{left:0;right:0;top:4px;height:2px}
+.chart-splitter-col::before{top:0;bottom:0;left:4px;width:2px}
+.chart-splitter-grip{position:relative;border-radius:3px;background:#64748bb3;box-shadow:0 0 0 1px #0b1220cc;transition:background-color .12s,transform .12s}
+.chart-splitter-row .chart-splitter-grip{width:34px;height:4px}
+.chart-splitter-col .chart-splitter-grip{width:4px;height:34px}
+.chart-splitter:hover::before,.chart-splitter.dragging::before{background:#3b82f6}
+.chart-splitter:hover .chart-splitter-grip,.chart-splitter.dragging .chart-splitter-grip{background:#93c5fd;transform:scale(1.15)}
+#chartGrid.chart-grid-resizing iframe{pointer-events:none}
+html.chart-layout-resizing,html.chart-layout-resizing *{user-select:none!important;-webkit-user-select:none!important}
+.chart-touch-device .chart-splitter-row{height:18px;margin-top:-9px}
+.chart-touch-device .chart-splitter-col{width:18px;margin-left:-9px}
+.chart-touch-device .chart-splitter-row::before{top:8px}
+.chart-touch-device .chart-splitter-col::before{left:8px}
+.chart-touch-device .chart-splitter-grip{background:#60a5facc}
+.chart-touch-device .chart-splitter-row .chart-splitter-grip{width:40px;height:5px}
+.chart-touch-device .chart-splitter-col .chart-splitter-grip{width:5px;height:40px}
+html[data-theme="light"] .chart-splitter-grip{background:#94a3b8;box-shadow:0 0 0 1px #fff}
+html[data-theme="light"] .chart-splitter:hover::before,html[data-theme="light"] .chart-splitter.dragging::before{background:#2563eb}
+/* 차트 아래 가장자리: 끌어서 세로 길이 */
+.chart-height-handle{flex:0 0 10px;position:relative;display:flex;align-items:center;justify-content:center;cursor:row-resize;background:#0f172a;border-top:1px solid #1f2937;border-bottom:1px solid #1f2937;touch-action:none;user-select:none;outline:none}
+.chart-height-handle[hidden]{display:none!important}
+.chart-height-grip{width:46px;height:4px;border-radius:3px;background:#64748b;transition:background-color .12s,transform .12s}
+.chart-height-handle:hover,.chart-height-handle.dragging,.chart-height-handle:focus-visible{background:#172554}
+.chart-height-handle:hover .chart-height-grip,.chart-height-handle.dragging .chart-height-grip,.chart-height-handle:focus-visible .chart-height-grip{background:#93c5fd;transform:scaleX(1.2)}
+.chart-height-handle.is-custom .chart-height-grip{background:#3b82f6}
+.chart-touch-device .chart-height-handle{flex-basis:18px}
+.chart-touch-device .chart-height-grip{width:54px;height:5px;background:#60a5fa}
+html[data-theme="light"] .chart-height-handle{background:#e2e8f0;border-color:#cbd5e1}
+html[data-theme="light"] .chart-height-handle:hover,html[data-theme="light"] .chart-height-handle.dragging{background:#dbeafe}
+html[data-theme="light"] .chart-height-grip{background:#94a3b8}
+html[data-theme="light"] .chart-height-handle.is-custom .chart-height-grip{background:#2563eb}
+/* 사용자가 정한 세로 길이(전체화면이 아닐 때만 — 전체화면이면 js가 class를 뺌) */
+html:not(.chart-mobile-page) #chartWorkspace.chart-height-custom{flex:0 0 auto!important;height:calc(var(--chart-custom-height) + var(--chart-height-extra,10px))!important;max-height:none!important}
+.chart-mobile-page #chartWorkspace.chart-height-custom #chartGrid{flex:0 0 var(--chart-custom-height)!important;height:var(--chart-custom-height)!important;max-height:none!important}
+#chart-container:has(#chartWorkspace.chart-height-custom){overflow-y:auto;overflow-x:hidden}
