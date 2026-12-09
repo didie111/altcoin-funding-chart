@@ -58,3 +58,7 @@ test('selected drawings glow with handles; locked ones show lock squares and a �
  assert.match(src,/function selectionMarks\(/);assert.match(src,/잠김<\/text>/);assert.match(src,/drawing-\$\{selected\?'select':'hover'\}-glow-/);
  assert.match(src,/if\(selected&&ownPane\)svg\+=selectionMarks\(item,geometry,\{locked:this\.store\.state\.locked\|\|item\.locked/);
  assert.match(src,/hover\(event\)\{if\(event\.pointerType!=='mouse'/);});
+test('favorites toolbar floats on the top layer so it can be moved anywhere on screen (saved relative to the chart, double tap resets)',()=>{
+ const fs=require('fs'),path=require('path');const src=fs.readFileSync(path.join(__dirname,'..','chart-drawings.js'),'utf8'),css=fs.readFileSync(path.join(__dirname,'..','chart-drawings.css'),'utf8');
+ assert.match(src,/favoritesRoot\(\)\{/);assert.match(src,/if\(bar\.parentElement!==root\)root\.append\(bar\)/);assert.match(src,/resetFavoritesPosition\(\)\{this\.preferences\[this\.favoritesKey\(\)\]=null/);
+ assert.match(src,/window\.addEventListener\('scroll',again,\{passive:true,capture:true\}\)/);assert.match(css,/#drawingFavorites\.drawing-favorites-free\{position:fixed;z-index:58/);});

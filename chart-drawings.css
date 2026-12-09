@@ -103,3 +103,8 @@
 [data-drawing-hover="move"],[data-drawing-hover="move"] canvas{cursor:move!important}
 [data-drawing-hover="handle"],[data-drawing-hover="handle"] canvas{cursor:grab!important}
 [data-drawing-hover="locked"],[data-drawing-hover="locked"] canvas{cursor:pointer!important}
+/* 즐겨찾기 도구 모음: 화면 맨 위층에 떠서 차트 밖 어디로든 옮길 수 있음 */
+#drawingFavorites.drawing-favorites-free{position:fixed;z-index:58;max-width:calc(100vw - 8px)}
+#drawingFavorites.drawing-favorites-dragging{box-shadow:0 8px 26px #000a,0 0 0 2px #60a5fa88;opacity:.96}
+#drawingFavorites .drawing-grip{touch-action:none}
+html[data-theme="light"] #drawingFavorites.drawing-favorites-dragging{box-shadow:0 8px 22px #0003,0 0 0 2px #2563eb66}

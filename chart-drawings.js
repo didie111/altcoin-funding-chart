@@ -112,9 +112,9 @@ class ChartDrawings {
   }
  }
  setFavoritesHost(host){
-  const bar=this.favorites,parent=host||this.host;if(!bar||bar.parentElement===parent)return;
+  const bar=this.favorites,parent=host||this.host;if(!bar||this.favoriteBounds===parent)return;
   if(this.favoriteBounds&&this.favoriteBounds!==this.host)this.resizeObserver?.unobserve(this.favoriteBounds);
-  this.favoriteBounds=parent;bar.classList.toggle('drawing-favorites-shared',Boolean(host));parent.append(bar);
+  this.favoriteBounds=parent;bar.classList.toggle('drawing-favorites-shared',Boolean(host));
   if(parent!==this.host)this.resizeObserver?.observe(parent);
   this.placeFavorites();
  }
@@ -130,12 +130,26 @@ class ChartDrawings {
   for(const id of this.preferences.favorites){const b=button(E.catalog[id].name+' 선택',id,()=>{if(!this.api.drawOnActive?.(id))this.toggleTool(id);});b.dataset.drawingTool=id;bar.append(b);}
   if(!this.preferences.favorites.length){const hint=document.createElement('span');hint.className='drawing-empty-favorites';hint.textContent='도구 메뉴의 ☆로 추가';bar.append(hint);}bar.scrollLeft=scroll;this.placeFavorites();
  }
+ // [즐겨찾기 도구 모음: 화면 어디로든] 도구 모음은 화면 맨 위층(전체화면이면 그 안)에 붙어 차트 밖으로도 옮길 수 있습니다.
+ // 위치는 예전처럼 "차트(분할이면 분할 전체) 왼쪽 위 기준 거리"로 저장해, 페이지를 스크롤하면 차트와 함께 움직입니다.
+ // 옮길 때는 그때 보이는 화면 안으로만, 전체화면에서는 항상 화면 안으로 맞춥니다.
+ favoritesRoot(){const doc=this.host.ownerDocument||document,fs=doc.fullscreenElement,ws=this.workspace;if(fs&&fs.nodeType===1&&fs.tagName!=='IFRAME')return fs;if(ws?.classList?.contains('chart-fullscreen-fallback'))return ws;return doc.body||this.host;}
+ favoritesBoundsRect(){const bounds=this.favoriteBounds||this.host;return bounds.getBoundingClientRect?.()||{left:0,top:0,width:bounds.clientWidth,height:bounds.clientHeight};}
+ favoritesKey(){return (this.favoriteBounds||this.host)===this.host?'favoritesPosition':'sharedFavoritesPosition';}
+ clampFavoritesOffset(pos,rect,{vertical=true}={}){const bar=this.favorites,w=bar.offsetWidth,h=bar.offsetHeight,vw=globalThis.innerWidth||rect.width,vh=globalThis.innerHeight||rect.height;
+  let left=Number(pos.left)||0,top=Number(pos.top)||0;left=Math.max(4-rect.left,Math.min(vw-w-4-rect.left,left));if(vertical)top=Math.max(4-rect.top,Math.min(vh-h-4-rect.top,top));return {left:Math.round(left),top:Math.round(top)};}
  placeFavorites(){
-  const bar=this.favorites,parent=bar?.parentElement;if(!parent||bar.hidden||!parent.clientWidth||!parent.clientHeight)return;
-  const shared=parent!==this.host,pos=(shared?this.preferences.sharedFavoritesPosition:this.preferences.favoritesPosition)??{left:(parent.clientWidth-bar.offsetWidth)/2,top:parent.clientHeight-bar.offsetHeight-36};
-  const left=Math.max(4,Math.min(parent.clientWidth-bar.offsetWidth-4,Number(pos.left)||0))+'px',top=Math.max(4,Math.min(parent.clientHeight-bar.offsetHeight-4,Number(pos.top)||0))+'px';
-  if(bar.style.left!==left)bar.style.left=left;if(bar.style.top!==top)bar.style.top=top;
+  const bar=this.favorites,bounds=this.favoriteBounds||this.host;if(!bar||bar.hidden||!bounds.clientWidth||!bounds.clientHeight)return;
+  const root=this.favoritesRoot();if(bar.parentElement!==root)root.append(bar);bar.classList.add('drawing-favorites-free');
+  const rect=this.favoritesBoundsRect(),saved=this.preferences[this.favoritesKey()];
+  const pos=saved??{left:(rect.width-bar.offsetWidth)/2,top:rect.height-bar.offsetHeight-36};
+  // 전체화면(스크롤 없음)에서는 화면 안으로, 보통 화면에서는 가로만 화면 안·세로는 페이지 안(차트와 함께 스크롤)
+  const fullscreen=root!==(this.host.ownerDocument||document).body,scrollTop=globalThis.scrollY||0,docH=(this.host.ownerDocument||document).documentElement?.scrollHeight||Infinity;
+  const fixed=this.clampFavoritesOffset(pos,rect,{vertical:fullscreen});let top=rect.top+fixed.top;if(!fullscreen)top=Math.max(4-scrollTop,Math.min(docH-scrollTop-bar.offsetHeight-4,top));
+  const left=Math.round(rect.left+fixed.left)+'px',topPx=Math.round(top)+'px';
+  if(bar.style.left!==left)bar.style.left=left;if(bar.style.top!==topPx)bar.style.top=topPx;
  }
+ resetFavoritesPosition(){this.preferences[this.favoritesKey()]=null;this.placeFavorites();this.savePreferences();}
  // 끌어서 옮기기 공통: start()는 현재 위치, apply(위치)로 반영, reset()은 두 번 누를 때 기본 위치로.
  bindMove(handle,start,apply,reset){
   let drag=null,lastTap=0;handle.style.touchAction='none';
@@ -162,10 +176,15 @@ class ChartDrawings {
   new MutationObserver(()=>{if(dialog.open)requestAnimationFrame(place);}).observe(dialog,{attributes:true,attributeFilter:['open']});window.addEventListener('resize',()=>{if(dialog.open)place();});
  }
  bindDrag(handle,node){
-  let drag=null;
-  handle.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:node.offsetLeft,top:node.offsetTop,key:node.parentElement===this.host?'favoritesPosition':'sharedFavoritesPosition'};handle.setPointerCapture(e.pointerId);});
-  handle.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;this.preferences[drag.key]={left:drag.left+e.clientX-drag.x,top:drag.top+e.clientY-drag.y};this.placeFavorites();});
-  for(const type of ['pointerup','pointercancel'])handle.addEventListener(type,e=>{if(drag?.id!==e.pointerId)return;if(handle.hasPointerCapture(e.pointerId))handle.releasePointerCapture(e.pointerId);drag=null;this.savePreferences();});
+  let drag=null,lastTap=0;
+  handle.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();
+   // 두 번 누르면(더블클릭·더블탭) 처음 자리(차트 아래 가운데)로
+   const now=Date.now();if(now-lastTap<350){lastTap=0;drag=null;this.resetFavoritesPosition();return;}lastTap=now;
+   const rect=this.favoritesBoundsRect(),box=node.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:box.left-rect.left,top:box.top-rect.top,key:this.favoritesKey(),moved:false};handle.setPointerCapture?.(e.pointerId);node.classList.add('drawing-favorites-dragging');});
+  handle.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<3)return;drag.moved=true;lastTap=0;
+   this.preferences[drag.key]=this.clampFavoritesOffset({left:drag.left+dx,top:drag.top+dy},this.favoritesBoundsRect());this.placeFavorites();});
+  for(const type of ['pointerup','pointercancel'])handle.addEventListener(type,e=>{if(drag?.id!==e.pointerId)return;if(handle.hasPointerCapture?.(e.pointerId))handle.releasePointerCapture(e.pointerId);const moved=drag.moved;drag=null;node.classList.remove('drawing-favorites-dragging');if(moved)this.savePreferences();});
+  handle.addEventListener('dblclick',e=>{e.preventDefault();e.stopPropagation();});
  }
  openTools(group,anchor){this.closeMenu();const menu=this.newMenu(anchor);menu.setAttribute('aria-label',E.groups.find(g=>g[0]===group)?.[1]||'도구');const title=document.createElement('div');title.className='drawing-menu-title';title.textContent=menu.getAttribute('aria-label');menu.append(title);
   for(const tool of E.tools.filter(t=>t.group===group)){const row=document.createElement('div');row.className='drawing-menu-row';const choose=button(tool.name,tool.id,()=>this.toggleTool(tool.id),'drawing-menu-choice');choose.innerHTML=icon(tool.id)+`<span>${R.esc(tool.name)}</span>`+(tool.shortcut?`<kbd>${R.esc(tool.shortcut)}</kbd>`:'');row.append(choose);if(tool.points!==0){const star=button(tool.name+' 즐겨찾기','star',()=>this.editFavorite({kind:'tool',tool:tool.id}),'drawing-menu-star');star.dataset.drawingFavorite=tool.id;star.classList.toggle('is-favorite',this.preferences.favorites.includes(tool.id));star.setAttribute('aria-pressed',String(this.preferences.favorites.includes(tool.id)));row.append(star);}menu.append(row);}this.positionMenu(anchor);}
@@ -244,6 +263,8 @@ class ChartDrawings {
   document.addEventListener('keydown',e=>{if(this.typing(e.target))return;const ctrl=e.ctrlKey||e.metaKey;if(ctrl&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?this.redo():this.undo();return;}if(ctrl&&e.key.toLowerCase()==='y'){e.preventDefault();this.redo();return;}if(e.key==='Escape'){this.cancel();this.measurement=null;this.closeMenu();this.selected=null;this.setTool('cross');return;}if(e.key==='Enter'&&this.draft?.tool==='polyline'&&this.draft.points.length>=2){e.preventDefault();this.finish(this.draft);return;}if((e.key==='Delete'||e.key==='Backspace')&&this.selected){e.preventDefault();this.removeSelected();return;}if(ctrl&&e.key.toLowerCase()==='d'&&this.selected){e.preventDefault();this.duplicate();return;}if(e.altKey){const key=e.key.toLowerCase(),id=({t:'trend',h:'hline',j:'hray',v:'vline',c:'crossline',f:'fib'})[key]||(e.shiftKey&&key==='r'?'rectangle':null);if(id){e.preventDefault();this.setTool(id);}}});
   window.addEventListener('storage',event=>{if(event.key===this.store.key+':'+this.store.market&&this.store.sync()){this.cancel();if(!this.item())this.selected=null;this.refreshUI();this.api.schedule();}});
   window.addEventListener('blur',()=>{if(this.gesture){this.cancel();}});this.resizeObserver=new ResizeObserver(()=>{this.placeFavorites();this.api.schedule();});this.resizeObserver.observe(this.host);
+  // 페이지를 스크롤하거나 창 크기·전체화면이 바뀌면 도구 모음 자리를 다시 계산(차트 밖에 둔 경우 포함)
+  {let frame=0;const again=()=>{if(frame)return;frame=requestAnimationFrame(()=>{frame=0;this.placeFavorites();});};window.addEventListener('scroll',again,{passive:true,capture:true});window.addEventListener('resize',again,{passive:true});document.addEventListener('fullscreenchange',()=>{this.placeFavorites();setTimeout(again,120);});if(this.workspace&&typeof MutationObserver==='function')new MutationObserver(again).observe(this.workspace,{attributes:true,attributeFilter:['class']});}
  }
  visibleTimes(){const range=this.api.chart.timeScale().getVisibleLogicalRange();return range?[E.logicalTime(this.api.data(),range.from+this.api.windowStart()-1,this.api.step()),E.logicalTime(this.api.data(),range.to+this.api.windowStart()+1,this.api.step())]:null;}
  plotBounds(){const layout=this.layout();return {width:this.api.chart.timeScale().width(),bottom:Math.max(0,...layout.map(p=>p.bottom)),layout};}
