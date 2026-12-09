@@ -518,3 +518,10 @@ html[data-theme="light"] .usd-rate .usd-rate-premium.neg b{background:#fee2e2!im
 /* 좁은 휴대폰에서 달러 시세가 화면 밖으로 나가지 않게 화면 폭 안으로 제한(넘치면 자동 맞춤 단계가 줄임) */
 .usd-rate-block{max-width:100%;min-width:0}
 .usd-rate-block .usd-rate{max-width:calc(100vw - 16px)}
+/* 김프 숫자 색을 숫자 자체에 지정(밝은 테마의 '.usd-rate b' 검정 글자 규칙이 더 강해서 검정으로 보이던 문제) */
+.usd-rate .usd-rate-premium b[data-prem]{color:#cbd5e1!important}
+.usd-rate .usd-rate-premium.pos b[data-prem]{color:#4ade80!important}
+.usd-rate .usd-rate-premium.neg b[data-prem]{color:#f87171!important}
+html[data-theme="light"] .usd-rate .usd-rate-premium b[data-prem]{color:#475569!important}
+html[data-theme="light"] .usd-rate .usd-rate-premium.pos b[data-prem]{color:#15803d!important}
+html[data-theme="light"] .usd-rate .usd-rate-premium.neg b[data-prem]{color:#b91c1c!important}
