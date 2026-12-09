@@ -757,8 +757,26 @@ let chartFullscreenPending = false;
 function isChartFullscreen() {
   return document.fullscreenElement === chartWorkspace || chartWorkspace.classList.contains('chart-fullscreen-fallback');
 }
+// [달러 시세] 전체화면에서는 위쪽 설정 패널이 가려지므로, 같은 달러 시세 칸을 아래 백테스팅 막대로 옮겨 보이게 하고 나오면 제자리로 돌립니다.
+function placeUsdRate(fullscreen) {
+  const usd = document.getElementById('usdRate'), home = document.querySelector('.usd-rate-block'), bar = document.querySelector('#backtestDock .backtest-bar');
+  if (!usd || !home) return;
+  // 휴대폰(좁은 화면)은 아래 막대에 자리가 없어 막대 바로 위에 얇은 한 줄을 따로 둡니다.
+  const narrow = innerWidth <= 700, dock = document.getElementById('backtestDock');
+  let row = document.getElementById('usdRateRow');
+  if (fullscreen && narrow && dock && !row) { row = document.createElement('div'); row.id = 'usdRateRow'; row.className = 'usd-rate-row'; dock.before(row); }
+  const target = !fullscreen ? home : narrow && row ? row : bar || home;
+  if (usd.parentElement !== target) {
+    if (target === bar) bar.insertBefore(usd, bar.querySelector('.backtest-actions'));
+    else target.append(usd);
+  }
+  if (row) row.hidden = target !== row;
+  usd.classList.toggle('usd-rate-in-bar', target === bar);
+  usd.classList.toggle('usd-rate-in-row', target === row);
+}
 function syncChartFullscreen() {
   const workspaceActive = isChartFullscreen();
+  placeUsdRate(workspaceActive);
   globalThis.ChartWorkspace?.syncWorkspaceFullscreen(workspaceActive);
   const cellState = globalThis.ChartWorkspace?.fullscreenState();
   const active = cellState ? cellState.active : workspaceActive;
@@ -807,6 +825,7 @@ async function toggleChartFullscreen({workspace=false}={}) {
 chartFullscreenBtn.onclick = event => {event.stopPropagation(); void toggleChartFullscreen();};
 for (const type of ['pointerdown', 'dblclick']) chartFullscreenZone.addEventListener(type, event => event.stopPropagation());
 document.addEventListener('fullscreenchange', syncChartFullscreen);
+addEventListener('resize', () => placeUsdRate(isChartFullscreen()));
 let chartFillHistory = false;
 function useViewportFill(){try{return matchMedia('(hover: none) and (pointer: coarse)').matches;}catch{return false;}}
 addEventListener('popstate', () => {

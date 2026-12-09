@@ -421,3 +421,17 @@ html[data-theme="light"] .usd-rate-premium.neg{color:#1d4ed8}
 html[data-theme="light"] .usd-rate-hint{color:#15803d}
 @media(max-width:700px){.usd-rate{height:30px;padding:0 8px;gap:4px;font-size:12px}.usd-rate b{font-size:13px}.usd-rate-name,.usd-rate-unit{font-size:10px}.usd-rate-premium{font-size:11px}}
 @media(max-width:380px){.usd-rate-unit{display:none}}
+/* 전체화면: 달러 시세를 아래 백테스팅 막대 가운데에 작게(버튼과 겹치지 않게 남는 자리에서 줄어듦) */
+.backtest-bar .usd-rate.usd-rate-in-bar{flex:0 1 auto;min-width:0;height:26px;margin-left:auto;padding:0 8px;gap:4px;font-size:11px;border-radius:7px}
+.backtest-bar .usd-rate.usd-rate-in-bar b{font-size:12px}
+.backtest-bar .usd-rate.usd-rate-in-bar .usd-rate-name,.backtest-bar .usd-rate.usd-rate-in-bar .usd-rate-unit{font-size:10px}
+.backtest-bar .usd-rate.usd-rate-in-bar .usd-rate-premium{font-size:11px}
+.backtest-bar .usd-rate.usd-rate-in-bar ~ .backtest-actions{margin-left:6px}
+@media(max-width:700px){.backtest-bar .usd-rate.usd-rate-in-bar .usd-rate-unit,.backtest-bar .usd-rate.usd-rate-in-bar .usd-rate-sep{display:none}.backtest-bar .usd-rate.usd-rate-in-bar{padding:0 6px;gap:3px}}
+.backtest-bar:has(.usd-rate-in-bar) #backtestContext{min-width:0;flex:0 1 auto}
+/* 휴대폰 전체화면: 아래 백테스팅 막대 바로 위 얇은 한 줄에 달러 시세(가운데 정렬) */
+.usd-rate-row{display:flex;justify-content:center;align-items:center;flex:none;padding:3px 6px;background:#111827;border-top:1px solid #1f2937}
+.usd-rate-row[hidden]{display:none}
+.usd-rate-row .usd-rate.usd-rate-in-row{height:26px;padding:0 10px;gap:5px;font-size:11px}
+.usd-rate-row .usd-rate.usd-rate-in-row b{font-size:13px}
+html[data-theme="light"] .usd-rate-row{background:#f1f5f9;border-top-color:#cbd5e1}

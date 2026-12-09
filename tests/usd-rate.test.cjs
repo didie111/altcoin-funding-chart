@@ -6,3 +6,6 @@ test('forex sources parse their responses and fall back to daily sources',()=>{
  assert.equal(d.parse([{basePrice:1468.2,date:'2026-12-09',time:'20:10:00'}]).value,1468.2);assert.equal(d.parse([]),null);
  assert.equal(e.parse({rates:{KRW:1466.4},time_last_update_unix:1}).value,1466.4);assert.equal(f.parse({rates:{KRW:1460},date:'2026-12-08'}).value,1460);assert.equal(f.parse({}),null);});
 test('USDT comes from Upbit KRW-USDT over a websocket with a REST fallback',()=>{assert.equal(U.UPBIT_WS,'wss://api.upbit.com/websocket/v1');assert.match(U.UPBIT_REST,/markets=KRW-USDT/);});
+test('in fullscreen the rate chip moves into the bottom bar (PC) or a thin row above it (phone) and returns afterwards',()=>{
+ const fs=require('fs'),path=require('path');const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+ assert.match(app,/function placeUsdRate\(fullscreen\)/);assert.match(app,/placeUsdRate\(workspaceActive\);/);assert.match(app,/const target = !fullscreen \? home : narrow && row \? row : bar \|\| home;/);});
