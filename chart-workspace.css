@@ -453,3 +453,14 @@ html[data-theme="light"] .rate-chart-dialog h2{color:#0f172a}
 html[data-theme="light"] .rate-chart-dialog .rate-chart-target{background:#dbeafe;color:#1e3a8a}
 html[data-theme="light"] .rate-chart-dialog .rate-chart-notes{color:#334155}
 html[data-theme="light"] .rate-chart-dialog .rate-chart-actions button.secondary{color:#0f172a;border-color:#94a3b8}
+/* 새 버전 알림: 위쪽 가운데, 다른 메뉴·대화상자보다 위, 좁은 화면에서도 한 줄 */
+.app-update-bar{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:3000;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 16px);padding:6px 6px 6px 12px;border:1px solid #f59e0b;border-radius:999px;background:#1f2937f2;color:#fde68a;font:600 13px/1.2 system-ui,sans-serif;white-space:nowrap;box-shadow:0 6px 20px #000b;animation:app-update-in .25s ease-out}
+.app-update-bar button{border:0;cursor:pointer;font:inherit}
+.app-update-reload{padding:6px 12px;border-radius:999px;background:#f59e0b;color:#111827}
+.app-update-reload:hover{background:#fbbf24}
+.app-update-close{width:28px;height:28px;border-radius:50%;background:transparent;color:#cbd5e1;font-size:18px!important;line-height:1}
+.app-update-close:hover{background:#374151}
+[data-theme=light] .app-update-bar{background:#fffbebf5;color:#92400e;box-shadow:0 6px 20px #0003}
+[data-theme=light] .app-update-close{color:#475569}
+[data-theme=light] .app-update-close:hover{background:#fde68a}
+@keyframes app-update-in{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
