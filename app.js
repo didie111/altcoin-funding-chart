@@ -42,12 +42,13 @@ let fundingLive=chart.addSeries(LC.LineSeries,fundingLiveOptions(),2);
 // 지표 사이 가로 구분선: 누르고 있는 동안(마우스·터치) 파란 선과 "⇕ 높이 조절" 표시로 선택된 것을 보여 줍니다.
 // [트레이딩뷰처럼 지표 구분선 끌기] 차트 라이브러리 기본은 바로 위·아래 패널만 바꿔서, 아래 패널이 최소 높이면 더 내릴 수 없었습니다.
 // 이제 구분선을 위로 올리면 위쪽 패널들이 차례로 줄고(바로 위부터), 아래로 내리면 아래쪽 패널들이 차례로 줄어(바로 아래부터)
-// 위·아래 어느 방향이든 끝까지 늘리고 줄일 수 있습니다. 패널은 최소 30px. 놓으면 높이 비율을 저장합니다.
-const PANE_MIN_HEIGHT=30;
+// 위·아래 어느 방향이든 끝까지 늘리고 줄일 수 있습니다. 지표 패널은 최소 12px, 가격 패널은 40px. 놓으면 높이 비율을 저장합니다.
+// 최소 높이: 가격 패널 40px, 아래 지표 패널 12px(트레이딩뷰처럼 거의 접힐 만큼 줄일 수 있게)
+const PANE_MIN_HEIGHT=12,PRICE_PANE_MIN_HEIGHT=40;
 function cascadePaneHeights(heights,index,dy,min=PANE_MIN_HEIGHT){
  const h=heights.slice();if(!(index>=0&&index<h.length-1)||!dy)return h;
  let need=Math.abs(dy);const shrink=dy>0?[...h.keys()].slice(index+1):[...h.keys()].slice(0,index+1).reverse(),grow=dy>0?index:index+1;
- let moved=0;for(const i of shrink){if(need<=0)break;const take=Math.max(0,Math.min(need,h[i]-min));h[i]-=take;need-=take;moved+=take;}
+ let moved=0;for(const i of shrink){if(need<=0)break;const floor=i===0&&min===PANE_MIN_HEIGHT?PRICE_PANE_MIN_HEIGHT:min;const take=Math.max(0,Math.min(need,h[i]-floor));h[i]-=take;need-=take;moved+=take;}
  h[grow]+=moved;return h;
 }
 (()=>{const host=$('unified-chart');let active=null,drag=null;
@@ -439,17 +440,18 @@ function renderChartChange(){
  chartChange.title=(m.ex==='SPECIAL'?(m.symbol==='KIMCHI'?'현재 김치 프리미엄 ':m.symbol==='USDKRW'?'원·달러 환율 전일 대비 ':'업비트 USDT 전일 대비 ')+text+' · 위쪽 달러 시세 기준':'24시간 변동률 '+text+' · 거래소 시세 기준')+' · '+new Date(v.at).toLocaleTimeString('ko-KR',{hour12:false});
 }
 function setChartChange(value){chartChangeValue=value||null;renderChartChange();placeChartChangeMini();}
-// [좁은 칸 등락률] 칸이 좁아 위쪽 막대의 등락률 배지가 숨겨질 때(휴대폰 4분할 등) 가격 차트 오른쪽 위(가격 눈금 바로 왼쪽)에 작게 보여 줍니다.
+// [좁은 칸 등락률] 칸이 좁아 위쪽 막대 안의 등락률 배지가 숨겨질 때(휴대폰 4분할 이상, PC 10분할 등),
+// 코인 이름(검색) 버튼 바로 아래에 작게 보여 줍니다. 위쪽 막대가 그만큼(약 18px) 낮게 늘어나 차트를 가리지 않습니다.
 const chartChangeMini=document.createElement('div');chartChangeMini.id='chartChangeMini';chartChangeMini.hidden=true;chartChangeMini.setAttribute('aria-hidden','true');
 function placeChartChangeMini(){
- try{if(!chartChangeMini.isConnected)rulerHost.append(chartChangeMini);
+ try{const bar=$('chartTopbar');if(!bar)return;if(chartChangeMini.parentElement!==bar)bar.append(chartChangeMini);
   const show=!chartChange.hidden&&getComputedStyle(chartChange).display==='none';
-  if(chartChangeMini.hidden===show)chartChangeMini.hidden=!show;if(!show)return;
+  bar.classList.toggle('has-change-under',show);if(chartChangeMini.hidden===show)chartChangeMini.hidden=!show;if(!show)return;
   if(chartChangeMini.textContent!==chartChange.textContent)chartChangeMini.textContent=chartChange.textContent;
   chartChangeMini.dataset.dir=chartChange.dataset.dir||'flat';chartChangeMini.dataset.big=chartChange.dataset.big||'false';chartChangeMini.title=chartChange.title;
-  const right=Math.round((chart.priceScale('right').width?.()||0)+4)+'px';if(chartChangeMini.style.right!==right)chartChangeMini.style.right=right;
-  // 가격 패널 이름표(가격 👁 ⚙ …) 바로 아래에 둬서 버튼을 가리지 않게
-  const hb=rulerHost.getBoundingClientRect(),header=[...rulerHost.querySelectorAll('.pane-header')].find(e=>e.offsetWidth>0&&e.getBoundingClientRect().top>=hb.top-1);const top=Math.round(header?header.getBoundingClientRect().bottom-hb.top+4:4)+'px';if(chartChangeMini.style.top!==top)chartChangeMini.style.top=top;
+  // 위치 기준은 배지의 기준 상자(칸)이므로 그 상자 기준으로 코인 이름 버튼 바로 아래 좌표를 계산
+  const label=$('chartSymbolLabel'),lb=label?.getBoundingClientRect(),bb=bar.getBoundingClientRect(),pb=(chartChangeMini.offsetParent||bar).getBoundingClientRect();
+  const left=Math.max(2,Math.round((lb&&lb.width?lb.left:bb.left+4)-pb.left))+'px',top=Math.round(bb.bottom-pb.top-17)+'px';if(chartChangeMini.style.left!==left)chartChangeMini.style.left=left;if(chartChangeMini.style.top!==top)chartChangeMini.style.top=top;
  }catch{}
 }
 try{new ResizeObserver(()=>placeChartChangeMini()).observe($('chartTopbar')||rulerHost);}catch{}

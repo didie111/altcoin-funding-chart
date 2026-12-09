@@ -79,13 +79,16 @@ test('타임프레임을 바꿔도 트레이딩뷰처럼 캔들 폭 유지, 최�
 test('분할을 바꿔 칸이 다시 만들어져도(30분 안) 보던 날짜로 조용히 돌아오고, 최신 봉은 오른쪽에 놓인다',()=>{
  assert.match(source,/async function restoreSavedPosition\(v,id\)/);assert.match(source,/v\.follow===false&&Number\.isFinite\(v\.leftTime\)&&Date\.now\(\)-\(Number\(v\.at\)\|\|0\)<1800000/);
  assert.match(source,/rng=center>=all\.length-1\?\{from:ix\+gap-width,to:ix\+gap\}:centeredRange\(ix,width\)/);});
-test('지표 구분선: 위·아래 어느 쪽으로 끌어도 이어진 패널들이 차례로 줄어든다(최소 30px, 합계 유지)',()=>{
- const start=source.indexOf('const PANE_MIN_HEIGHT=30;'),end=source.indexOf('(()=>{const host=$(\'unified-chart\');let active=null,drag=null;');
+test('지표 구분선: 위·아래 어느 쪽으로 끌어도 이어진 패널들이 차례로 줄어든다(지표 최소 12px, 가격 40px, 합계 유지)',()=>{
+ const start=source.indexOf('const PANE_MIN_HEIGHT='),end=source.indexOf('(()=>{const host=$(\'unified-chart\');let active=null,drag=null;');
  const f=new Function(source.slice(start,end)+';return cascadePaneHeights;')();
- assert.deepEqual(f([200,31,52,62,32],0,60),[257,30,30,30,30]);
- assert.deepEqual(f([200,31,52,62,32],2,-100),[123,30,30,162,32]);
- assert.deepEqual(f([100,100],0,500),[170,30]);
+ assert.deepEqual(f([200,31,52,62,32],0,200),[329,12,12,12,12]);
+ assert.deepEqual(f([200,31,52,62,32],2,-300),[40,12,12,281,32]);
+ assert.deepEqual(f([100,100],0,500),[188,12]);assert.deepEqual(f([100,100],0,-500),[40,160]);
  const sum=a=>a.reduce((x,y)=>x+y,0);assert.equal(sum(f([224,56,93,112,56],3,-100)),sum([224,56,93,112,56]));
  assert.match(source,/for\(const type of \['mousedown','touchstart'\]\)host\.addEventListener\(type,event=>\{if\(separatorOf\(event\)\)/);});
-test('좁은 칸에서 위쪽 등락률 배지가 숨겨지면 가격 패널 이름표 아래 오른쪽에 작은 등락률을 보여 준다',()=>{
+test('좁은 칸에서 위쪽 등락률 배지가 숨겨지면 작은 등락률을 따로 보여 준다',()=>{
  assert.match(source,/chartChangeMini\.id='chartChangeMini'/);assert.match(source,/const show=!chartChange\.hidden&&getComputedStyle\(chartChange\)\.display==='none';/);});
+
+test('좁은 칸 등락률은 코인 이름 버튼 바로 아래(위쪽 막대를 늘려서) 보여 준다',()=>{
+ assert.match(source,/bar\.classList\.toggle\('has-change-under',show\)/);const css=require('fs').readFileSync(require('path').join(__dirname,'..','chart-workspace.css'),'utf8');assert.match(css,/#chartTopbar\.has-change-under\{height:auto!important;padding-bottom:19px!important\}/);assert.doesNotMatch(css,/#chartTopbar\.has-change-under\{position:relative/);});

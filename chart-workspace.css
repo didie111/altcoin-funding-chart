@@ -583,14 +583,15 @@ html:not(.chart-touch-device) .chart-height-grip{width:56px;height:6px;backgroun
 html:not(.chart-touch-device) .chart-height-handle{flex-basis:12px}
 html[data-theme="light"]:not(.chart-touch-device) .chart-splitter-grip,html[data-theme="light"]:not(.chart-touch-device) .chart-height-grip{background:#2563eb;box-shadow:0 0 0 1px #fff}
 html[data-theme="light"]:not(.chart-touch-device) .chart-splitter::before{background:#2563eb33}
-/* 좁은 칸 등락률(가격 차트 오른쪽 위, 가격 눈금 바로 왼쪽) */
-#chartChangeMini{position:absolute;top:4px;z-index:16;pointer-events:none;display:inline-flex;align-items:center;height:17px;padding:0 5px;border-radius:4px;font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 1px 4px #0008}
+/* 좁은 칸 등락률: 코인 이름(검색) 버튼 바로 아래. 위쪽 막대를 그만큼 늘림 */
+#chartTopbar.has-change-under{height:auto!important;padding-bottom:19px!important}
+#chartChangeMini{position:absolute;z-index:16;pointer-events:none;display:inline-flex;align-items:center;height:15px;padding:0 5px;border-radius:4px;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1}
 #chartChangeMini[hidden]{display:none}
 #chartChangeMini[data-dir=up]{color:#4ade80;background:#14532de6;border:1px solid #22c55e88}
 #chartChangeMini[data-dir=down]{color:#f87171;background:#7f1d1de6;border:1px solid #ef444488}
 #chartChangeMini[data-dir=flat]{color:#cbd5e1;background:#334155e6;border:1px solid #64748b88}
 #chartChangeMini[data-big=true][data-dir=up]{color:#052e16;background:#22c55e;border-color:#86efac}
 #chartChangeMini[data-big=true][data-dir=down]{color:#fff;background:#dc2626;border-color:#fca5a5}
-.chart-touch-device #chartChangeMini{height:19px;font-size:11.5px}
+.chart-touch-device #chartChangeMini{height:16px;font-size:10.5px}
 /* 지표 구분선: 터치로 끌 때 화면이 스크롤되지 않게 */
 #unified-chart td[colspan="3"]{touch-action:none}
