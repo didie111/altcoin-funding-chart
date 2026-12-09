@@ -1923,6 +1923,21 @@ class StudyPanelManager {
     this.scaleControls.set(p.id, controls);
   }
 
+  // A·L 버튼이 실시간 가격표(초록/빨강 라벨) 위에 겹치면 라벨을 위아래로 끌어 가격축을 조절할 수 없었습니다(좁은 분할 칸).
+  // 기본은 패널 아래쪽, 라벨과 겹치면 패널 위쪽, 둘 다 겹치면(아주 낮은 패널) 라벨 바로 아래나 위로 비켜 둡니다.
+  scaleControlTop(p, item, controls) {
+    const bottomTop = Math.max(item.top + 2, item.bottom - 28);
+    const label = p.id === 'price' ? document.getElementById('barCountdown') : null;
+    if (!label || label.hidden) return bottomTop;
+    const lt = parseFloat(label.style.top), lh = label.offsetHeight || 30;
+    if (!Number.isFinite(lt)) return bottomTop;
+    const h = controls.offsetHeight || 26, clear = t => t + h + 1 <= lt || t >= lt + lh + 1;
+    for (const t of [bottomTop, item.top + 2]) if (clear(t)) return t;
+    // 패널이 너무 낮아 위아래 어디에 둬도 겹치면, 가격축 바로 왼쪽(차트 안 오른쪽 끝)에 둡니다. 다른 패널·구분선을 침범하지 않습니다.
+    controls.__beside = true;
+    return Math.max(item.top + 1, Math.min(item.bottom - h, bottomTop));
+  }
+
   positionScaleControls(layout) {
     const visibleIds = new Set();
     const left = chart.timeScale().width() + 4 + 'px';
@@ -1938,14 +1953,32 @@ class StudyPanelManager {
       const hidden = !this.isVisible(p) || item.height < 28;
       const hover = hoveredPriceAxisPaneIndex === item.index;
       const open = this.toolsOpen === p.id;
-      const top = Math.max(item.top + 2, item.bottom - 28) + 'px';
-      const sig = [left, top, hidden, hover, auto, log, open].join('|');
+      controls.__beside = false;
+      const top = this.scaleControlTop(p, item, controls) + 'px';
+      const ownLeft = controls.__beside ? Math.max(2, chart.timeScale().width() - (controls.offsetWidth || 44) - 3) + 'px' : left;
+      // 이름표 도구를 펼친 동안(이름 두 번 톡)은 A·L을 잠시 숨겨 도구 버튼이 모두 보이게 합니다.
+      const yieldToTools = controls.__beside && open;
+      const sig = [ownLeft, top, hidden, hover, auto, log, open, yieldToTools].join('|');
       if (controls.__posSig === sig) continue;
 
       controls.__posSig = sig;
-      controls.hidden = hidden;
-      controls.style.left = left;
+      controls.hidden = hidden || yieldToTools;
+      controls.style.left = ownLeft;
       controls.style.top = top;
+      controls.classList.toggle('beside-axis', controls.__beside);
+      // A·L을 가격축 왼쪽에 둘 때는 그 패널 이름표(가격 · 👁 ⚙ …)가 그 자리까지 오지 않게 폭을 줄여 겹치지 않게 합니다.
+      const header = this.headers.get(p.id);
+      if (header) {
+        const room = controls.__beside && !yieldToTools ? Math.max(40, chart.timeScale().width() - (controls.offsetWidth || 44) - 10) : 0;
+        header.style.maxWidth = room ? room + 'px' : '';
+        header.classList.toggle('scale-beside', Boolean(room));
+        // 자리가 모자란 이름표 버튼은 반쯤 잘려 보이지 않게 통째로 숨깁니다(이름을 두 번 톡하면 다시 모두 보임).
+        const headerLeft = header.getBoundingClientRect().left;
+        for (const b of header.querySelectorAll('.pane-tools > button')) {
+          b.classList.remove('scale-room-hidden');
+          if (room && b.getBoundingClientRect().right - headerLeft > room) b.classList.add('scale-room-hidden');
+        }
+      }
       controls.classList.toggle('axis-hover', hover);
       controls.classList.toggle('tools-open', open);
       for (const [action, pressed] of [['auto', auto], ['log', log]]) {

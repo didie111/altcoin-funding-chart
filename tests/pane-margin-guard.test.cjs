@@ -55,3 +55,12 @@ test('A (auto) and L (log) button states per pane survive a reload',()=>{
 test('the split layout menu is pushed back inside the screen instead of being cut off',()=>{
  const ws=fs.readFileSync(path.join(__dirname,'..','chart-workspace.js'),'utf8');
  assert.match(ws,/left=Math\.max\(8,Math\.min\(Math\.round\(box\.right-width\),win\.innerWidth-width-8\)\)/);assert.match(ws,/menu\.style\.right='auto';menu\.style\.left=left\+'px'/);});
+test('A/L controls step away from the live price label so the axis under it can be dragged',()=>{
+ const ind=fs.readFileSync(path.join(__dirname,'..','indicators.js'),'utf8');
+ assert.match(ind,/scaleControlTop\(p, item, controls\)/);assert.match(ind,/controls\.__beside = true;/);assert.match(ind,/const yieldToTools = controls\.__beside && open;/);});
+test('touch devices fill the browser view instead of true fullscreen so the phone navigation bar stays, and Back closes it',()=>{
+ assert.match(source,/function useViewportFill\(\)\{try\{return matchMedia\('\(hover: none\) and \(pointer: coarse\)'\)\.matches;/);
+ assert.match(source,/history\.pushState\(\{\.\.\.\(history\.state \|\| \{\}\), chartFill: true\}/);assert.match(source,/addEventListener\('popstate'/);});
+test('narrow phone cells show short timeframe names so the coin name stays readable',()=>{
+ assert.match(source,/o\.dataset\.full\.replace\(\/\\s\*\\\(\[\^\)\]\*\\\)\\s\*\$\/,''\)/);
+ const css=fs.readFileSync(path.join(__dirname,'..','chart-workspace.css'),'utf8');assert.match(css,/#chartTopbar #chartSymbolLabel\{min-width:34px!important/);});

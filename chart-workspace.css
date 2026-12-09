@@ -378,3 +378,20 @@ html[data-theme="light"].chart-workspace-fullscreen #drawingHistoryControls #cel
 /* 지표 메뉴: 화면 밖으로 넘치면 메뉴 안에서 스크롤, 글자는 줄바꿈 없이 한 줄 */
 .indicator-add-menu{overflow-y:auto;max-width:calc(100vw - 16px);z-index:120!important}
 .indicator-add-menu button{white-space:nowrap}
+/* 아주 낮은 가격 패널: A·L 버튼을 가격축 바로 왼쪽에 둘 때 패널 이름 버튼보다 위에 보이게(실시간 가격표와는 겹치지 않음) */
+.pane-scale-controls.beside-axis{z-index:14}
+/* 휴대폰 분할 칸 위쪽 막대: 1번(기준) 칸은 버튼(지표·분할)이 더 있어 코인 이름이 1글자만 남던 문제 — 이름 최소 폭을 지키고 타임프레임 칸이 먼저 줄어듦 */
+html.chart-touch-overview #chartTopbar #chartIdentityControls{min-width:0;overflow:hidden}
+html.chart-touch-overview #chartTopbar #chartSymbolLabel{min-width:34px!important;flex:0 1 auto!important}
+html.chart-touch-overview #chartTopbar #intervalSelect{min-width:36px!important;flex:0 1 auto!important;max-width:68px}
+/* 휴대폰 분할 1번 칸이 아주 좁을 때: 지표·분할 버튼 자리 때문에 타임프레임이 잘리지 않게 펀딩 주기 배지를 짧게(⚡ 생략, 빠른 주기는 주황 색으로 그대로 구분) */
+@container (max-width:200px){html.chart-touch-overview:not(.chart-embedded) #chartTopbar #cycle-badge:not(.expanded){padding:2px 4px!important}html.chart-touch-overview:not(.chart-embedded) #chartTopbar #cycle-badge:not(.expanded)::after{content:attr(data-mini)}}
+.pane-header.scale-beside{overflow:hidden}
+.pane-header .pane-tools > button.scale-room-hidden{visibility:hidden}
+/* 휴대폰 분할 1번 칸이 아주 좁을 때: 오른쪽 버튼(지표·분할·창 크게) 사이 간격과 안쪽 여백을 줄여 타임프레임(예: 4시간)이 다 보이게 */
+@container (max-width:200px){
+ html.chart-touch-overview:not(.chart-embedded) #drawingHistoryControls{gap:1px!important}
+ html.chart-touch-overview.chart-workspace-fullscreen:not(.chart-embedded) #drawingHistoryControls #cellIndicatorsBtn{padding:0 3px!important;margin-right:0}
+ html.chart-touch-overview:not(.chart-embedded) #drawingHistoryControls #chartLayoutToggle{padding-inline:2px!important;min-width:0}
+ html.chart-touch-overview:not(.chart-embedded) #chartTopbar #chartSymbolLabel{min-width:32px!important}
+}

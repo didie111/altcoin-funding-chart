@@ -51,6 +51,10 @@ chart.panes()[3].setStretchFactor(1.5);
 const cycleCaption=document.createElement('div');cycleCaption.style.cssText='padding:4px 12px;font-size:12px;color:#cbd5e1';cycleCaption.textContent='정산 주기: 기록 대기 · 8h 파랑 / 4h 주황 / 1h 빨강';$('coverage').before(cycleCaption);
 let cycleHistory=[],cycleTransitions=[],cycleValues=new Map(),officialCycle=null,otherCycles=[],cycleFast=new Uint8Array(0);
 // 정산 주기 배지: 코인명·시간봉 옆에 표시해 차트 도구와 겹치지 않게 함
+// 휴대폰 분할 칸(좁은 칸)에서는 타임프레임 목록 글자를 짧게(1일 (일봉) → 1일) 보여 코인 이름·타임프레임이 함께 보이게 합니다. 넓은 화면은 원래 글자.
+(()=>{const select=$('intervalSelect');if(!select)return;const shorten=()=>{const compact=document.documentElement.classList.contains('chart-touch-overview');
+ for(const o of select.options){if(o.dataset.full===undefined)o.dataset.full=o.textContent;const short=o.dataset.full.replace(/\s*\([^)]*\)\s*$/,'');const next=compact?short:o.dataset.full;if(o.textContent!==next)o.textContent=next;}};
+ shorten();new MutationObserver(shorten).observe(document.documentElement,{attributes:true,attributeFilter:['class']});})();
 const cycleBadge=document.createElement('div');cycleBadge.id='cycle-badge';cycleBadge.hidden=true;cycleBadge.setAttribute('role','status');$('chartIdentityControls').after(cycleBadge);
 cycleBadge.onclick=()=>{cycleBadge.classList.toggle('expanded');clearTimeout(cycleBadge.collapseTimer);if(cycleBadge.classList.contains('expanded'))cycleBadge.collapseTimer=setTimeout(()=>cycleBadge.classList.remove('expanded'),6000);};
 function updateCycleBadge(){const current=currentCyclePeriod();
@@ -68,7 +72,7 @@ function updateCycleBadge(){const current=currentCyclePeriod();
  const changed=cycleTransitions.length?` · 과거 관측 간격 변화 ${cycleTransitions.length}회 (공식 변경 이력 아님)`:'';
  // 휴대폰에서는 상단 막대에 짧은 글자(예: ⚡ 정산 4h)만 보이고, 누르면 전체 설명이 펼쳐집니다.
  const mine=entries.find(e=>e.sel),shortText=(fast?'⚡ ':'')+(mine?'정산 '+mine.hours+'h'+(mine.source==='observed'?' 추정':'')+(min<mine.hours?' · 최단 '+min+'h':''):'최단 '+min+'h');
- if(cycleBadge.dataset){cycleBadge.dataset.short=shortText;cycleBadge.dataset.tiny=(fast?'⚡':'')+(mine?mine.hours:min)+'h';}
+ if(cycleBadge.dataset){cycleBadge.dataset.short=shortText;cycleBadge.dataset.tiny=(fast?'⚡':'')+(mine?mine.hours:min)+'h';cycleBadge.dataset.mini=(mine?mine.hours:min)+'h';}
  cycleBadge.title=entries.map(e=>e.name+' '+e.hours+'시간 · '+(e.source==='official'?'공식 현재 API 조회값':'최근 연속 정산 기록에서 추정')+(e.sel?' (현재 보는 거래소)':'')).join(' / ')+changed;}
 const CYCLE_EXCHANGES=[['BINANCE','Binance'],['BYBIT','Bybit'],['OKX','OKX'],['BITGET','Bitget'],['MEXC','MEXC']];
 // 현재 보는 거래소와 무관하게 주요 거래소의 공식 현재 정산 주기를 모두 조회 (개별 실패는 무시)
@@ -778,10 +782,18 @@ async function toggleChartFullscreen({workspace=false}={}) {
     if (isChartFullscreen()) {
       if (document.fullscreenElement === chartWorkspace) await document.exitFullscreen();
       chartWorkspace.classList.remove('chart-fullscreen-fallback');
+      // 휴대폰 꽉 채우기에서 나올 때, 들어갈 때 넣은 "뒤로" 기록을 정리합니다.
+      if (history.state?.chartFill) { chartFillHistory = false; history.back(); }
     } else {
       // Pane-only maximization is a separate control; include the full layout here.
       studyPanels?.restoreMaximized();
-      if (document.fullscreenEnabled && chartWorkspace.requestFullscreen) {
+      // [휴대폰] 진짜 전체화면은 안드로이드 하단의 뒤로·홈·최근 앱 버튼까지 숨깁니다(브라우저·OS 규칙이라 웹에서 막을 수 없음).
+      // 그래서 손가락 기기에서는 브라우저 화면을 꽉 채우는 방식으로 열어 하단 버튼이 그대로 보이게 합니다.
+      // 휴대폰 "뒤로" 버튼은 페이지를 떠나지 않고 꽉 채우기만 닫습니다.
+      if (useViewportFill()) {
+        chartWorkspace.classList.add('chart-fullscreen-fallback');
+        try { history.pushState({...(history.state || {}), chartFill: true}, ''); chartFillHistory = true; } catch {}
+      } else if (document.fullscreenEnabled && chartWorkspace.requestFullscreen) {
         try {await chartWorkspace.requestFullscreen();}
         catch {chartWorkspace.classList.add('chart-fullscreen-fallback');}
       } else chartWorkspace.classList.add('chart-fullscreen-fallback');
@@ -795,6 +807,16 @@ async function toggleChartFullscreen({workspace=false}={}) {
 chartFullscreenBtn.onclick = event => {event.stopPropagation(); void toggleChartFullscreen();};
 for (const type of ['pointerdown', 'dblclick']) chartFullscreenZone.addEventListener(type, event => event.stopPropagation());
 document.addEventListener('fullscreenchange', syncChartFullscreen);
+let chartFillHistory = false;
+function useViewportFill(){try{return matchMedia('(hover: none) and (pointer: coarse)').matches;}catch{return false;}}
+addEventListener('popstate', () => {
+  // 휴대폰 뒤로 버튼: 꽉 채우기 중이면 그것만 닫습니다.
+  if (chartWorkspace.classList.contains('chart-fullscreen-fallback') && !history.state?.chartFill) {
+    chartFillHistory = false;
+    chartWorkspace.classList.remove('chart-fullscreen-fallback');
+    syncChartFullscreen();
+  }
+});
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return;
   if (globalThis.ChartWorkspace?.restoreMaximized() || globalThis.ChartWorkspace?.exitWorkspaceFullscreen()) {event.preventDefault();return;}
