@@ -25,3 +25,20 @@ test('forex history uses the new api.frankfurter.dev v2 rows and still reads the
  S._forexCache.clear();const urls=[];const json=async(url,params)=>{urls.push(url);if(url.includes('/v2/'))throw Error('blocked');return {rates:{'2026-11-03':{KRW:1410}}};};
  const d=await S.candles(json,'USDKRW','1d',Date.UTC(2026,10,4),new AbortController().signal);
  assert.ok(urls.every(u=>u.startsWith('https://api.frankfurter.dev/')));assert.ok(urls.some(u=>u.includes('/v1/')));assert.ok(d.some(b=>b.close===1410));});
+test('forex history for several years is one request, then reused from memory and browser storage',async()=>{
+ const store=new Map();globalThis.localStorage={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v))};
+ try{
+  S._forexCache.clear();const urls=[];const json=async(url,params)=>{urls.push(params);return [{date:'2024-03-04',quote:'KRW',rate:1330},{date:'2025-03-04',quote:'KRW',rate:1450},{date:'2026-03-04',quote:'KRW',rate:1460}];};
+  const end=Date.UTC(2026,2,10);
+  const a=await S.candles(json,'USDKRW','1d',end,new AbortController().signal,false,{forexJson:json});
+  assert.equal(urls.length,1,'여러 해를 한 번에');assert.ok(urls[0].from<='2023-01-01');assert.ok(a.some(b=>b.close===1330)&&a.some(b=>b.close===1460));
+  await S.candles(json,'USDKRW','1d',end,new AbortController().signal,false,{forexJson:json});assert.equal(urls.length,1,'메모리 재사용');
+  S._forexCache.clear();await S.candles(json,'USDKRW','1d',end,new AbortController().signal,false,{forexJson:json});assert.equal(urls.length,1,'브라우저 저장값 재사용');
+  assert.ok(store.get('special-forex-history-v1').includes('2025-03-04'));
+ }finally{delete globalThis.localStorage;S._forexCache.clear();}});
+test('kimchi asks Upbit and forex at the same time and the forex json option is used only for forex',async()=>{
+ S._forexCache.clear();const sat=Date.UTC(2026,10,7)/1000;const order=[];let release;const gate=new Promise(r=>release=r);
+ const json=async url=>{order.push('upbit');await gate;return upbitRows([sat],1500);};
+ const fx=async()=>{order.push('fx');release();return {rates:{'2026-11-06':{KRW:1500/1.02}}};};
+ const bars=await S.candles(json,'KIMCHI','1d',(sat+86400)*1000,new AbortController().signal,false,{forexJson:fx});
+ assert.deepEqual(order.slice(0,2).sort(),['fx','upbit']);assert.equal(bars.length,1);});

@@ -19,6 +19,11 @@
  function mount(host,{fetch:fetcher=(...a)=>globalThis.fetch(...a),WebSocketImpl=globalThis.WebSocket,doc=globalThis.document,now=()=>Date.now(),onOpen=null}={}){
   if(!host||!doc)return null;
   const state={usdt:null,usdtTime:null,usdtVia:null,forex:null,forexTime:null,forexSource:null,disposed:false};
+  // 응답이 늦은 출처는 4초만 기다리고 다음 출처로 넘어갑니다(브라우저 기본 대기는 수십 초).
+  const timed=(url,ms)=>{const c=typeof AbortController==='function'?new AbortController():null;const t=c?setTimeout(()=>c.abort(),ms):0;return Promise.resolve(fetcher(url,c?{cache:'no-store',signal:c.signal}:{cache:'no-store'})).finally(()=>clearTimeout(t));};
+  // 마지막으로 본 값을 저장해 두고, 다음에 열 때 바로 흐리게 보여 줍니다(새 값이 오면 원래 색).
+  const CACHE_KEY='usd-rate-last-v1';
+  const saveLast=()=>{try{globalThis.localStorage?.setItem(CACHE_KEY,JSON.stringify({forex:state.forex,forexTime:state.forexTime,forexSource:state.forexSource?.id||null,usdt:state.usdt,usdtTime:state.usdtTime,at:now()}));}catch{}};
   host.classList.add('usd-rate');
   host.setAttribute('role','status');
   host.setAttribute('aria-live','off');
@@ -44,13 +49,19 @@
    const p=premium(state.usdt,state.forex);premEl.textContent=p===null?'(—)':'('+(p>=0?'+':'')+p.toFixed(2)+'%)';
    premEl.classList.toggle('pos',p!==null&&p>=0);premEl.classList.toggle('neg',p!==null&&p<0);
    dailyEl.hidden=!state.forexSource?.daily;
-   host.title=(typeof onOpen==='function'?'누르면 선택한 차트 칸에 그 차트를 엽니다\n':'')+'원·달러 환율: '+(state.forex!==null?won(state.forex)+'원 · '+(state.forexSource?.label||'')+' · '+stamp(state.forexTime):'불러오는 중')
-    +'\nUSDT(업비트 KRW-USDT): '+(state.usdt!==null?won(state.usdt)+'원 · '+(state.usdtVia==='ws'?'실시간':'3초마다 조회')+' · '+stamp(state.usdtTime):'불러오는 중')
+   host.title=(typeof onOpen==='function'?'누르면 선택한 차트 칸에 그 차트를 엽니다\n':'')+'원·달러 환율: '+(state.forex!==null?won(state.forex)+'원 · '+(state.forexCached?'지난번 값(새 값 받는 중) · ':'')+(state.forexSource?.label||'')+' · '+stamp(state.forexTime):'불러오는 중')
+    +'\nUSDT(업비트 KRW-USDT): '+(state.usdt!==null?won(state.usdt)+'원 · '+(state.usdtCached?'지난번 값(새 값 받는 중)':state.usdtVia==='ws'?'실시간':'3초마다 조회')+' · '+stamp(state.usdtTime):'불러오는 중')
     +(p===null?'':'\n김치 프리미엄: '+(p>=0?'+':'')+p.toFixed(2)+'% (USDT ÷ 환율 − 1)');
    host.classList.toggle('usd-rate-stale',state.forex===null&&state.usdt===null);
+   host.querySelector('[data-kind="forex"]').classList.toggle('usd-rate-cached',!!state.forexCached);host.querySelector('[data-kind="usdt"]').classList.toggle('usd-rate-cached',!!state.usdtCached);premEl.classList.toggle('usd-rate-cached',!!(state.forexCached||state.usdtCached));
   }
-  function setUsdt(value,time,via){if(!(Number.isFinite(value)&&value>0))return;const prev={usdt:state.usdt};state.usdt=value;state.usdtTime=time||now();state.usdtVia=via;render(prev);}
-  function setForex(r,source){const prev={forex:state.forex};state.forex=r.value;state.forexTime=r.time;state.forexSource=source;render(prev);}
+  function setUsdt(value,time,via){if(!(Number.isFinite(value)&&value>0))return;const prev={usdt:state.usdt};state.usdt=value;state.usdtTime=time||now();state.usdtVia=via;state.usdtCached=false;render(prev);saveSoon();}
+  function setForex(r,source){const prev={forex:state.forex};state.forex=r.value;state.forexTime=r.time;state.forexSource=source;state.forexCached=false;render(prev);saveSoon();}
+  let saveTimer=0;const saveSoon=()=>{if(!saveTimer)saveTimer=setTimeout(()=>{saveTimer=0;saveLast();},2000);};
+  // 저장값 복원(최대 7일 전 값까지). 실시간 값이 오기 전까지만 흐리게 표시합니다.
+  try{const last=JSON.parse(globalThis.localStorage?.getItem(CACHE_KEY)||'null');if(last&&now()-Number(last.at)<7*86400000){
+   if(Number.isFinite(last.forex)&&last.forex>0){state.forex=last.forex;state.forexTime=last.forexTime;state.forexSource=FOREX_SOURCES.find(x=>x.id===last.forexSource)||null;state.forexCached=true;}
+   if(Number.isFinite(last.usdt)&&last.usdt>0){state.usdt=last.usdt;state.usdtTime=last.usdtTime;state.usdtCached=true;}}}catch{}
 
   // ---- USDT: 웹소켓(실시간) → 실패하면 REST 조회 ----
   let ws=null,wsFails=0,wsRetry=0,restTimer=0;
@@ -65,7 +76,7 @@
   }
   async function pollRest(){
    if(state.disposed||doc.hidden)return;
-   try{const r=await fetcher(UPBIT_REST,{cache:'no-store'});if(r.ok){const j=await r.json();const t=Array.isArray(j)?j[0]:null;setUsdt(Number(t?.trade_price),Number(t?.trade_timestamp||t?.timestamp),'rest');}}catch{}
+   try{const r=await timed(UPBIT_REST,4000);if(r.ok){const j=await r.json();const t=Array.isArray(j)?j[0]:null;setUsdt(Number(t?.trade_price),Number(t?.trade_timestamp||t?.timestamp),'rest');}}catch{}
   }
   function startRest(){if(restTimer||state.disposed)return;void pollRest();restTimer=setInterval(pollRest,3000);}
   function stopRest(){clearInterval(restTimer);restTimer=0;}
@@ -75,7 +86,7 @@
   async function pollForex(){
    if(state.disposed||doc.hidden)return;
    for(let i=forexIndex;i<FOREX_SOURCES.length;i++){const s=FOREX_SOURCES[i];
-    try{const r=await fetcher(s.url,{cache:'no-store'});if(!r.ok)throw Error(String(r.status));const parsed=s.parse(await r.json());if(!parsed)throw Error('empty');
+    try{const r=await timed(s.url,4000);if(!r.ok)throw Error(String(r.status));const parsed=s.parse(await r.json());if(!parsed)throw Error('empty');
      // 실시간 출처가 되면 그것을 계속 쓰고, 하루 단위 출처로 내려왔으면 가끔(5분마다) 실시간 출처를 다시 시도합니다.
      setForex(parsed,s);if(i!==forexIndex){forexIndex=i;schedule();}
      return;}catch{}
@@ -85,8 +96,9 @@
 
   const onVisible=()=>{if(doc.hidden){try{ws?.close();}catch{}stopRest();return;}wsFails=Math.min(wsFails,2);void pollForex();if(!ws)openWs();if(!ws)startRest();};
   doc.addEventListener('visibilitychange',onVisible);
-  render();void pollForex();schedule();openWs();if(!WebSocketImpl)startRest();
-  return {state,dispose(){state.disposed=true;doc.removeEventListener('visibilitychange',onVisible);clearInterval(forexTimer);stopRest();clearTimeout(wsRetry);try{ws?.close();}catch{}},_render:render,_setUsdt:setUsdt,_setForex:setForex};
+  // 웹소켓 연결을 기다리지 않고 USDT 현재가를 한 번 바로 받아 둡니다.
+  render();void pollForex();schedule();openWs();if(!WebSocketImpl)startRest();else void pollRest();
+  return {state,dispose(){state.disposed=true;clearTimeout(saveTimer);doc.removeEventListener('visibilitychange',onVisible);clearInterval(forexTimer);stopRest();clearTimeout(wsRetry);try{ws?.close();}catch{}},_render:render,_setUsdt:setUsdt,_setForex:setForex};
  }
  return {mount,premium,won,FOREX_SOURCES,UPBIT_WS,UPBIT_REST};
 });
