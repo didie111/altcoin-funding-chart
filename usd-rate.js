@@ -16,7 +16,7 @@
  function premium(usdt,forex){return Number.isFinite(usdt)&&Number.isFinite(forex)&&forex>0?(usdt/forex-1)*100:null;}
  function stamp(ms){if(!Number.isFinite(ms))return '—';const d=new Date(ms);return d.toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZone:'Asia/Seoul'});}
 
- function mount(host,{fetch:fetcher=(...a)=>globalThis.fetch(...a),WebSocketImpl=globalThis.WebSocket,doc=globalThis.document,now=()=>Date.now()}={}){
+ function mount(host,{fetch:fetcher=(...a)=>globalThis.fetch(...a),WebSocketImpl=globalThis.WebSocket,doc=globalThis.document,now=()=>Date.now(),onOpen=null}={}){
   if(!host||!doc)return null;
   const state={usdt:null,usdtTime:null,usdtVia:null,forex:null,forexTime:null,forexSource:null,disposed:false};
   host.classList.add('usd-rate');
@@ -26,6 +26,16 @@
    +'<span class="usd-rate-sep" aria-hidden="true">·</span>'
    +'<span class="usd-rate-item" data-kind="usdt"><span class="usd-rate-name">USDT</span><b data-value>—</b><span class="usd-rate-unit">원</span></span>'
    +'<span class="usd-rate-premium" data-premium title="김치 프리미엄 = USDT ÷ 환율 − 1">(—)</span>';
+  // 환율·USDT·김프를 누르면(터치) 선택한 차트 칸에 그 차트를 열지 묻습니다(onOpen).
+  if(typeof onOpen==='function'){
+   host.querySelector('[data-premium]').dataset.kind='kimchi';
+   for(const [el,label] of [[host.querySelector('[data-kind="forex"]'),'원·달러 환율 차트 열기'],[host.querySelector('[data-kind="usdt"]'),'업비트 USDT 원화 차트 열기'],[host.querySelector('[data-premium]'),'김치 프리미엄 차트 열기']]){
+    el.classList.add('usd-rate-open');el.setAttribute('role','button');el.tabIndex=0;el.setAttribute('aria-label',label);el.dataset.openTitle=label;
+    const go=e=>{e.preventDefault();e.stopPropagation();onOpen(el.dataset.kind);};
+    el.addEventListener('click',go);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')go(e);});
+   }
+   host.setAttribute('role','group');
+  }
   const forexEl=host.querySelector('[data-kind="forex"] [data-value]'),usdtEl=host.querySelector('[data-kind="usdt"] [data-value]'),premEl=host.querySelector('[data-premium]'),dailyEl=host.querySelector('.usd-rate-daily');
   const flash=(el,dir)=>{if(!dir)return;el.classList.remove('up','down');void el.offsetWidth;el.classList.add(dir>0?'up':'down');clearTimeout(el.__flash);el.__flash=setTimeout(()=>el.classList.remove('up','down'),900);};
   function render(prev={}){
@@ -34,7 +44,7 @@
    const p=premium(state.usdt,state.forex);premEl.textContent=p===null?'(—)':'('+(p>=0?'+':'')+p.toFixed(2)+'%)';
    premEl.classList.toggle('pos',p!==null&&p>=0);premEl.classList.toggle('neg',p!==null&&p<0);
    dailyEl.hidden=!state.forexSource?.daily;
-   host.title='원·달러 환율: '+(state.forex!==null?won(state.forex)+'원 · '+(state.forexSource?.label||'')+' · '+stamp(state.forexTime):'불러오는 중')
+   host.title=(typeof onOpen==='function'?'누르면 선택한 차트 칸에 그 차트를 엽니다\n':'')+'원·달러 환율: '+(state.forex!==null?won(state.forex)+'원 · '+(state.forexSource?.label||'')+' · '+stamp(state.forexTime):'불러오는 중')
     +'\nUSDT(업비트 KRW-USDT): '+(state.usdt!==null?won(state.usdt)+'원 · '+(state.usdtVia==='ws'?'실시간':'3초마다 조회')+' · '+stamp(state.usdtTime):'불러오는 중')
     +(p===null?'':'\n김치 프리미엄: '+(p>=0?'+':'')+p.toFixed(2)+'% (USDT ÷ 환율 − 1)');
    host.classList.toggle('usd-rate-stale',state.forex===null&&state.usdt===null);

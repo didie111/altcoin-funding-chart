@@ -3,7 +3,7 @@
  else root.ChartWorkspace=api.create(root);
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
- const exchangeIds=['BINANCE','BYBIT','BINGX','BITGET','MEXC','OKX'],timeframes=['1m','3m','5m','15m','30m','1h','2h','4h','1d','1w','1M'],channel='funding-chart-workspace-v1',storageKey='funding-chart-layout-v1',maxCells=10;
+ const exchangeIds=['BINANCE','BYBIT','BINGX','BITGET','MEXC','OKX','SPECIAL'],timeframes=['1m','3m','5m','15m','30m','1h','2h','4h','1d','1w','1M'],channel='funding-chart-workspace-v1',storageKey='funding-chart-layout-v1',maxCells=10;
  // 분할 칸마다 따로 저장하는 차트 설정(하단 지표·RSI, 오른쪽 신호 설정, 1차/극단 경고). 1번 칸은 기존 키, n번 칸은 키+':cell'+(n-1).
  const cellSettingKeys=['funding-chart-studies-v1','funding-chart-signal-settings-v1','funding-chart-thresholds-v1'];
  const layoutCount=value=>Number.isInteger(value)&&value>=1&&value<=maxCells?value:1;
@@ -207,14 +207,14 @@
    if(embedded||disposed||changeBusy||typeof catalog?.load!=='function')return;if(doc.hidden)return;changeBusy=true;
    try{
     const cells=cellMarkets(),byExchange=new Map();
-    for(const ex of new Set(cells.map(c=>c.market.ex))){try{const result=await catalog.load(ex);byExchange.set(ex,new Map((result?.rows||[]).map(r=>[r.symbol,r])));}catch{byExchange.set(ex,null);}}
+    for(const ex of new Set(cells.map(c=>c.market.ex))){if(ex==='SPECIAL'){byExchange.set(ex,null);continue;}try{const result=await catalog.load(ex);byExchange.set(ex,new Map((result?.rows||[]).map(r=>[r.symbol,r])));}catch{byExchange.set(ex,null);}}
     if(disposed)return;
     for(const cell of cells){const row=byExchange.get(cell.market.ex)?.get(cell.market.symbol),value={market:cell.market,change:Number.isFinite(row?.change)?row.change:null,price:Number.isFinite(row?.price)?row.price:null,at:Date.now()};
      if(cell.index===0)api?.setChange?.(value);else if(cell.frame)deliver(cell.frame,{type:'change',value});}
    }finally{changeBusy=false;}
   }
   function scheduleChanges(delay=600){if(embedded)return;clearTimeout(changeSoon);changeSoon=setTimeout(()=>{void refreshChanges();},delay);changeSoon?.unref?.();}
-  function marketChanged(value){scheduleChanges();const m=market(value);if(embedded)send({type:'market',market:m,revision:value.id});else{markets[0]=m;persist();notify();if(active===0)notifySignals();}const badge=$('chartExchangeBadge');if(badge)badge.textContent=({BINANCE:'Binance',BYBIT:'Bybit',BINGX:'BingX',BITGET:'Bitget',MEXC:'MEXC',OKX:'OKX'})[m.ex];}
+  function marketChanged(value){scheduleChanges();const m=market(value);if(embedded)send({type:'market',market:m,revision:value.id});else{markets[0]=m;persist();notify();if(active===0)notifySignals();}const badge=$('chartExchangeBadge');if(badge)badge.textContent=m.ex==='SPECIAL'?(m.symbol==='USDKRW'?'환율':'업비트'):({BINANCE:'Binance',BYBIT:'Bybit',BINGX:'BingX',BITGET:'Bitget',MEXC:'MEXC',OKX:'OKX'})[m.ex];}
   function reportStatus(text,error){if(statusNode){statusNode.hidden=!error;statusNode.textContent=error?text:'';statusNode.title=text;}}
   function bind(options){
    api=options;

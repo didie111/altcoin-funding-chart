@@ -76,7 +76,7 @@ function updateCycleBadge(){const current=currentCyclePeriod();
  cycleBadge.title=entries.map(e=>e.name+' '+e.hours+'시간 · '+(e.source==='official'?'공식 현재 API 조회값':'최근 연속 정산 기록에서 추정')+(e.sel?' (현재 보는 거래소)':'')).join(' / ')+changed;}
 const CYCLE_EXCHANGES=[['BINANCE','Binance'],['BYBIT','Bybit'],['OKX','OKX'],['BITGET','Bitget'],['MEXC','MEXC']];
 // 현재 보는 거래소와 무관하게 주요 거래소의 공식 현재 정산 주기를 모두 조회 (개별 실패는 무시)
-async function fetchAllCycles(s,signal){if(globalThis.ChartWorkspace?.embedded)return [];const out=await Promise.all(CYCLE_EXCHANGES.map(async([ex,name])=>{try{const r=await fetchOfficialCycle(ex,s,signal);return r?{ex,name,hours:r.hours,note:r.note}:null;}catch(e){if(e.name==='AbortError')throw e;return null;}}));return out.filter(Boolean);}
+async function fetchAllCycles(s,signal){if(globalThis.ChartWorkspace?.embedded||globalThis.SpecialMarkets?.has(s))return [];const out=await Promise.all(CYCLE_EXCHANGES.map(async([ex,name])=>{try{const r=await fetchOfficialCycle(ex,s,signal);return r?{ex,name,hours:r.hours,note:r.note}:null;}catch(e){if(e.name==='AbortError')throw e;return null;}}));return out.filter(Boolean);}
 // 8시간보다 짧은 정산 구간(1h/4h 등)을 전체 패널에 옅게 칠하고 라벨 표시
 function drawCycleBands(w,h){if(!all.length||!cycleValues.size||cycleFast.length!==all.length)return;const ts=chart.timeScale(),range=ts.getVisibleLogicalRange();if(!range)return;
  const plotWidth=ts.width(),part=windowEnd-windowStart,i0=Math.max(0,Math.floor(range.from)),i1=Math.min(part-1,Math.ceil(range.to));
@@ -1028,6 +1028,8 @@ function candle(row){return MarketAPI.candle(row);}
 function uniqueSorted(rows){const m=new Map();for(const r of rows)if(Number.isFinite(r.time))m.set(r.time,r);return [...m.values()].sort((a,b)=>a.time-b.time);}
 function baseSymbol(s){return s.replace(/[-_]/g,'').replace(/USDT(?:SWAP)?$/,'');}
 async function candlePage(ex,s,int,end,signal,recent=false){
+ // [달러·김프 차트] 업비트 USDT·김프·원달러 환율은 special-markets.js가 캔들을 만듭니다.
+ if(ex==='SPECIAL'){const rows=await SpecialMarkets.candles(json,s,int,end,signal,recent);const at=Date.now();return rows.map(bar=>({...bar,fetchedAt:at}));}
  const b=baseSymbol(s),plan=TimeframeEngine.plan(ex,int),sourceSeconds=duration[plan.source];
  const limit=recent?Math.min(ex==='BITGET'?200:ex==='OKX'?300:1000,120*plan.factor):ex==='BITGET'?200:ex==='OKX'?300:ex==='MEXC'?2000:1000;
  let j,rows;
@@ -1045,12 +1047,13 @@ async function candlePage(ex,s,int,end,signal,recent=false){
  return TimeframeEngine.aggregate(normalized,int,plan.source).map(bar=>({...bar,fetchedAt:Number(j.__marketFetchedAt??Date.now())}));
 }
 async function fundingPage(ex,s,cursor,page,signal){
+ if(ex==='SPECIAL')return [];
  const request=FundingEngine.historyRequest(ex,s,cursor,page);
  const response=await json(request.url,request.params,signal);
  return FundingEngine.normalizeHistory(ex,response,s);
 }
 // 거래소가 공식 제공하는 "현재" 펀딩 정산 주기(시간). 실패해도 차트는 계속 동작합니다.
-async function fetchOfficialCycle(ex,s,signal){const b=baseSymbol(s);let hours=null,note='';
+async function fetchOfficialCycle(ex,s,signal){if(ex==='SPECIAL'||globalThis.SpecialMarkets?.has(s))return null;const b=baseSymbol(s);let hours=null,note='';
  try{switch(ex){
  case 'BINANCE':{const j=await json('https://fapi.binance.com/fapi/v1/fundingInfo',{},signal);const r=Array.isArray(j)?j.find(x=>x.symbol===b+'USDT'):null;hours=r?Number(r.fundingIntervalHours):8;if(!r)note=' (조정 목록에 없음 = 기본 8시간)';break;}
  case 'BYBIT':{const j=await json('https://api.bybit.com/v5/market/instruments-info',{category:'linear',symbol:b+'USDT'},signal);hours=Number(j.result.list[0].fundingInterval)/60;break;}
@@ -1107,6 +1110,7 @@ function renderLiveFunding(full=true) {
 }
 function fundingLegend() {
   const session = fundingSession, entry = session?.entries.get(session.ex), quote = entry?.quote;
+  if (session?.ex === 'SPECIAL') return '자료 없음';
   if (!quote) return entry?.error ? '현재 조회 실패' : '현재 조회 중';
   const stale = entry.error || session.abort.signal.aborted;
   return `${stale ? '이전값' : '현재'} ${quote.rate > 0 ? '+' : ''}${quote.rate.toFixed(6)}% · 미정산`;
@@ -1114,6 +1118,17 @@ function fundingLegend() {
 function renderFundingBoard() {
   const session = fundingSession;
   if (!session) return;
+  // 달러·김프 차트: 펀딩비가 없으므로 안내만 보이고, 캔들 오류가 있으면 함께 알려 줍니다.
+  if (session.ex === 'SPECIAL') {
+    const m = globalThis.SpecialMarkets?.info(session.symbol);
+    $('fundingSelected').textContent = (m ? m.name : '달러·김프 차트') + ' · 펀딩비·정산 자료 없음';
+    $('fundingSettled').textContent = '최근 정산: 해당 없음';
+    $('fundingMinimum').textContent = '수집 구간 최저: 해당 없음';
+    $('fundingMinimumBtn').disabled = true;
+    $('fundingApiError').textContent = session.candleError ? '캔들: ' + session.candleError : '';
+    $('fundingApiError').hidden = !session.candleError;
+    return;
+  }
   const name = FundingEngine.exchanges.find(([ex]) => ex === session.ex)[1];
   const entry = session.entries.get(session.ex), quote = entry?.quote;
   const pct = value => (value > 0 ? '+' : '') + value.toFixed(6) + '%';
@@ -1171,7 +1186,7 @@ async function refreshOfficialCycle(session) {
  finally{session.cyclePending=false;}
 }
 async function refreshFundingQuotes(session) {
-  if (!fundingSessionActive(session)) return;
+  if (!fundingSessionActive(session) || session.ex === 'SPECIAL') return;
   if(globalThis.ChartWorkspace?.isMulti()&&session.lastQuotePoll&&Date.now()-session.lastQuotePoll<15000)return;
   session.lastQuotePoll=Date.now();
   await Promise.all((globalThis.ChartWorkspace?.embedded?FundingEngine.exchanges.filter(([ex])=>ex===session.ex):FundingEngine.exchanges).map(async ([ex]) => {
@@ -1429,10 +1444,40 @@ async function jumpToChartDate(target,signal,interval=loadedMarket?.int){
  status('날짜 이동 완료 · '+date(target));
 }
 
-async function loadData(options={}){const dateTarget=Number.isFinite(options.dateTarget)?options.dateTarget:null;if(options.timeframe&&duration[options.timeframe])$('intervalSelect').value=options.timeframe;try{thresholds();}catch(e){if(dateTarget!==null)throw e;return status(e.message,true);}const symbol=$('symbolInput').value.trim().toUpperCase();if(!/^[A-Z0-9_-]+$/.test(symbol)){if(dateTarget!==null)throw Error('유효한 심볼을 입력하세요.');return status('유효한 심볼을 입력하세요.',true);}
- chartDateFocus=null;clearLocationGuide();if(dateTarget===null)dateNavigation?.cancel();navigationController?.abort();navigationController=new AbortController();controller?.abort();controller=new AbortController();const signal=controller.signal,id=++run,ex=$('exchangeSelect').value,int=$('intervalSelect').value;loadedMarket={ex,symbol,int,id};globalThis.timeframeUndo?.record(loadedMarket);globalThis.ChartWorkspace?.marketChanged(loadedMarket);if(typeof renderChartChange==='function')renderChartChange();historyState={id,buffer:[],pending:new Set(),exhausted:new Set()};$('historyLoading').hidden=true;chartSymbolLabel.textContent=FundingEngine.contract(ex,symbol);if(chartSymbolLabel.dataset)chartSymbolLabel.dataset.base=String(symbol).replace(/[-_]?USDT?$/i,'')||symbol;chartSymbolLabel.title=ex+' · '+chartSymbolLabel.textContent+' · '+$('intervalSelect').selectedOptions[0].text;busy=true;clearRuler();selectedSignal=null;for(const s of paneScaleSeries)resetCustomPriceRange(s);all=[];rates=[];signals=[];mapped.clear();strategySignals=[];signalFundingPage=0;candles.setData([]);volume?.setData([]);funding?.setData([]);settlementCycle?.setData([]);cycleMarkers?.setMarkers([]);studyPanels?.clearData();cycleHistory=[];cycleTransitions=[];cycleValues.clear();cycleFast=new Uint8Array(0);officialCycle=null;otherCycles=[];unmappedFunding=[];cycleCaption.textContent='정산 주기: 이력 수집 중';cycleBadge.hidden=true;markers.setMarkers([]);renderList();
+let lastRealExchange='BINANCE',lastRealSymbol='';
+// 상태 문구에 보일 이름: 달러·김프 차트는 'SPECIAL USDTKRW' 대신 '업비트 USDT/KRW'처럼.
+function marketName(ex,symbol){if(ex==='SPECIAL'){const m=globalThis.SpecialMarkets?.info(symbol);return m?(m.id==='USDKRW'?'원·달러 환율':m.id==='KIMCHI'?'김치 프리미엄':'업비트 USDT/KRW'):symbol;}return ex+' '+symbol;}
+// [달러·김프 차트 열기] 다른 화면(분할 칸)에서도 부를 수 있게 이 차트의 정보와 여는 함수를 내보냅니다.
+globalThis.chartMarketInfo=()=>loadedMarket?{ex:loadedMarket.ex,symbol:loadedMarket.symbol,int:loadedMarket.int,label:chartSymbolLabel?.textContent||loadedMarket.symbol,interval:$('intervalSelect')?.selectedOptions[0]?.text||loadedMarket.int}:null;
+globalThis.openSpecialChart=symbol=>{if(!globalThis.SpecialMarkets?.has(symbol))return false;const sel=$('exchangeSelect');if(sel.value!=='SPECIAL'){lastRealExchange=sel.value||lastRealExchange;lastRealSymbol=loadedMarket?.symbol||$('symbolInput').value.trim().toUpperCase();}
+ sel.value='SPECIAL';$('symbolInput').value=symbol;void loadData().catch(error=>{if(error?.name!=='AbortError')status(error.message,true);});return true;};
+// 위쪽 달러 시세(환율·USDT·김프)를 누르면: 지금 선택된 칸을 알려 주고 그 칸에 차트를 열지 묻습니다.
+globalThis.openRateChartDialog=kind=>{
+ const symbol={forex:'USDKRW',usdt:'USDTKRW',kimchi:'KIMCHI'}[kind];if(!symbol||globalThis.ChartWorkspace?.embedded)return;
+ const market=SpecialMarkets.info(symbol);let target=globalThis,cell=1;
+ try{const win=globalThis.ChartWorkspace?.activeWindow?.();if(win&&win.openSpecialChart){target=win;cell=Number(new URLSearchParams(win.location.search).get('cell'))+1||1;}}catch{}
+ let current=null;try{current=target.chartMarketInfo?.();}catch{}
+ let dialog=document.getElementById('rateChartDialog');
+ if(!dialog){dialog=document.createElement('dialog');dialog.id='rateChartDialog';dialog.className='rate-chart-dialog';dialog.setAttribute('aria-labelledby','rateChartTitle');
+  dialog.innerHTML='<form method="dialog"><h2 id="rateChartTitle"></h2><p class="rate-chart-target"></p><ul class="rate-chart-notes"></ul><div class="rate-chart-actions"><button type="button" value="cancel" class="secondary" data-rate-cancel>취소</button><button type="submit" value="open" data-rate-open>열기</button></div></form>';
+  dialog.querySelector('[data-rate-cancel]').onclick=()=>dialog.close('cancel');dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close('cancel');});}
+ const host=document.fullscreenElement||document.body;if(dialog.parentElement!==host)host.append(dialog);
+ dialog.querySelector('#rateChartTitle').textContent=market.name+' 차트를 열까요?';
+ dialog.querySelector('.rate-chart-target').textContent='열 곳: '+cell+'번 칸'+(current?' · 지금 '+(current.ex==='SPECIAL'?current.label:String(current.symbol).replace(/USDT$/,''))+' '+current.interval:'');
+ const notes=[market.daily?'원·달러 환율은 하루 단위 자료라 일봉으로 열리고, 오늘 봉은 실시간 환율로 움직입니다.':market.id==='KIMCHI'?'업비트 USDT 캔들마다 김프(%)를 계산합니다. 과거 환율은 하루 단위라 분봉의 과거 김프는 그날 환율 기준 근사값이고, 지금 값은 실시간 환율로 계산합니다.':'업비트 KRW-USDT 캔들을 실시간으로 보여 줍니다.','이 차트에는 펀딩비·정산 주기 자료가 없어 그 패널은 비어 있습니다. 거래량·RSI·볼린저 밴드·그리기는 그대로 쓸 수 있습니다.','칸 위쪽 이름을 눌러 다른 코인을 고르거나 거래소를 바꾸면 원래 코인 차트로 돌아갑니다.'];
+ const list=dialog.querySelector('.rate-chart-notes');list.replaceChildren(...notes.map(t=>{const li=document.createElement('li');li.textContent=t;return li;}));
+ dialog.onclose=()=>{if(dialog.returnValue==='open'){try{target.openSpecialChart(symbol);}catch(error){status('차트를 열지 못했습니다: '+error.message,true);}}};
+ dialog.returnValue='';dialog.showModal();dialog.querySelector('[data-rate-open]').focus();
+};
+async function loadData(options={}){const dateTarget=Number.isFinite(options.dateTarget)?options.dateTarget:null;if(options.timeframe&&duration[options.timeframe])$('intervalSelect').value=options.timeframe;try{thresholds();}catch(e){if(dateTarget!==null)throw e;return status(e.message,true);}let symbol=$('symbolInput').value.trim().toUpperCase();if(!/^[A-Z0-9_-]+$/.test(symbol)){if(dateTarget!==null)throw Error('유효한 심볼을 입력하세요.');return status('유효한 심볼을 입력하세요.',true);}
+ // [달러·김프 차트] 특별 차트 심볼이면 거래소를 'SPECIAL'로, 일반 코인으로 돌아오면 마지막 거래소로 되돌립니다.
+ {const sel=$('exchangeSelect');let special=globalThis.SpecialMarkets?.has(symbol);
+  // 달러·김프 차트를 보다가 거래소를 직접 바꾸면 마지막으로 보던 코인으로 돌아갑니다.
+  if(special&&sel.value&&sel.value!=='SPECIAL'&&lastRealSymbol){symbol=lastRealSymbol;$('symbolInput').value=symbol;special=false;}
+  if(special){if(sel.value!=='SPECIAL'){lastRealExchange=sel.value||lastRealExchange;sel.value='SPECIAL';}const fixed=SpecialMarkets.intervalFor(symbol,$('intervalSelect').value);if(fixed!==$('intervalSelect').value){$('intervalSelect').value=fixed;status('원·달러 환율은 하루 단위 자료라 일봉으로 엽니다.');}}else{if(sel.value==='SPECIAL'||!sel.value)sel.value=lastRealExchange||'BINANCE';lastRealExchange=sel.value;lastRealSymbol=symbol;}}
+ chartDateFocus=null;clearLocationGuide();if(dateTarget===null)dateNavigation?.cancel();navigationController?.abort();navigationController=new AbortController();controller?.abort();controller=new AbortController();const signal=controller.signal,id=++run,ex=$('exchangeSelect').value,int=$('intervalSelect').value;loadedMarket={ex,symbol,int,id};globalThis.timeframeUndo?.record(loadedMarket);globalThis.ChartWorkspace?.marketChanged(loadedMarket);if(typeof renderChartChange==='function')renderChartChange();historyState={id,buffer:[],pending:new Set(),exhausted:new Set()};$('historyLoading').hidden=true;chartSymbolLabel.textContent=ex==='SPECIAL'?SpecialMarkets.info(symbol).label:FundingEngine.contract(ex,symbol);if(chartSymbolLabel.dataset)chartSymbolLabel.dataset.base=String(symbol).replace(/[-_]?USDT?$/i,'')||symbol;chartSymbolLabel.title=ex+' · '+chartSymbolLabel.textContent+' · '+$('intervalSelect').selectedOptions[0].text;busy=true;clearRuler();selectedSignal=null;for(const s of paneScaleSeries)resetCustomPriceRange(s);all=[];rates=[];signals=[];mapped.clear();strategySignals=[];signalFundingPage=0;candles.setData([]);volume?.setData([]);funding?.setData([]);settlementCycle?.setData([]);cycleMarkers?.setMarkers([]);studyPanels?.clearData();cycleHistory=[];cycleTransitions=[];cycleValues.clear();cycleFast=new Uint8Array(0);officialCycle=null;otherCycles=[];unmappedFunding=[];cycleCaption.textContent='정산 주기: 이력 수집 중';cycleBadge.hidden=true;markers.setMarkers([]);renderList();
  $('coverage').textContent='선택 거래소 USDT 무기한 선물 · 제공 가능한 이력 끝까지 수집 · 과거 구간은 날짜로 이동(Alt+G) 또는 하단 슬라이더로 이동 · 전체 이력은 계속 수집';
- status(`${ex} ${symbol} · 과거 이력 수집 시작`);startFundingUpdates(ex,symbol,int,id);
+ status(`${typeof marketName==='function'?marketName(ex,symbol):ex+' '+symbol} · 과거 이력 수집 시작`);startFundingUpdates(ex,symbol,int,id);
  const context={ex,symbol,int,id,signal};
  if(dateTarget!==null){
   try{await jumpToChartDate(dateTarget,AbortSignal.any([signal,options.signal||signal]),int);}
@@ -1444,9 +1489,9 @@ async function loadData(options={}){const dateTarget=Number.isFinite(options.dat
 }
 async function collectMarketHistory({ex,symbol,int,id,signal}){
  let candleEnd=Date.now(),chunks=[],count=0,candleNote='',fundNote='';historyState.buffer=chunks;
- try{for(;;){const rows=uniqueSorted(await candlePage(ex,symbol,int,candleEnd,signal)).filter(c=>c.time*1000<=candleEnd);if(id!==run)return;signal.throwIfAborted();if(!rows.length){candleNote='API 이력 끝';break;}chunks.push(rows);count+=rows.length;status(`${ex} ${symbol} · 캔들 ${count.toLocaleString()}봉 수집 중`);if(chunks.length===1){const view=chartDateFocus?.id===run?captureChartView():null;all=ChartData.mergeHistory(all,rows);rates=FundingEngine.merge(rates,(fundingSession?.latestRows??[]).filter(f=>f.time>=all[0].time));rebuild();if(view)restoreChartView(view,false);else openSavedChartView();restorePaneScales();}else if(!changingWindow){const range=chart.timeScale().getVisibleLogicalRange();if(range&&windowStart+range.from<80&&rows.at(-1).time>=all[0].time-duration[int])await commitHistoryRows(rows,id);}const next=rows[0].time*1000-1;if(next>=candleEnd){candleNote='API 페이지 진행 불가';break;}candleEnd=next;if(candleEnd<=0){candleNote='이력 끝';break;}if(globalThis.ChartWorkspace?.isMulti()){candleNote='최근 구간 · 과거 이동 시 추가 조회';break;}await pause(ex==='BINGX'?1150:350,signal);}
+ try{for(;;){const rows=uniqueSorted(await candlePage(ex,symbol,int,candleEnd,signal)).filter(c=>c.time*1000<=candleEnd);if(id!==run)return;signal.throwIfAborted();if(!rows.length){candleNote='API 이력 끝';break;}chunks.push(rows);count+=rows.length;status(`${typeof marketName==='function'?marketName(ex,symbol):ex+' '+symbol} · 캔들 ${count.toLocaleString()}봉 수집 중`);if(chunks.length===1){const view=chartDateFocus?.id===run?captureChartView():null;all=ChartData.mergeHistory(all,rows);rates=FundingEngine.merge(rates,(fundingSession?.latestRows??[]).filter(f=>f.time>=all[0].time));rebuild();if(view)restoreChartView(view,false);else openSavedChartView();restorePaneScales();}else if(!changingWindow){const range=chart.timeScale().getVisibleLogicalRange();if(range&&windowStart+range.from<80&&rows.at(-1).time>=all[0].time-duration[int])await commitHistoryRows(rows,id);}const next=rows[0].time*1000-1;if(next>=candleEnd){candleNote='API 페이지 진행 불가';break;}candleEnd=next;if(candleEnd<=0){candleNote='이력 끝';break;}if(globalThis.ChartWorkspace?.isMulti()){candleNote='최근 구간 · 과거 이동 시 추가 조회';break;}await pause(ex==='BINGX'?1150:350,signal);}
  }catch(e){candleNote=e.name==='AbortError'?'사용자 중지':e.message;}
- if(id!==run)return;const collectedView=captureChartView();all=ChartData.mergeHistory(all,chunks.flat());if(!all.length){busy=false;renderFundingBoard();signalSidebar?.publish();return status(`${ex}: ${candleNote||'해당 심볼 데이터 없음'}`,true);}rebuild();restoreChartView(collectedView,false);if(!await settleChartView(id))return;
+ if(id!==run)return;const collectedView=captureChartView();all=ChartData.mergeHistory(all,chunks.flat());if(!all.length){busy=false;renderFundingBoard();signalSidebar?.publish();return status(`${typeof marketName==='function'?marketName(ex,symbol):ex+' '+symbol}: ${candleNote||'해당 심볼 데이터 없음'}`,true);}rebuild();restoreChartView(collectedView,false);if(!await settleChartView(id))return;
  if(!signal.aborted){let cursor=ex==='BINANCE'?all[0].time*1000:Date.now(),parts=[],previous=-1;
  try{for(let page=1;;page++){const rows=await fundingPage(ex,symbol,cursor,page,signal);if(id!==run)return;signal.throwIfAborted();if(!rows.length){fundNote='API 이력 끝';break;}const useful=rows.filter(f=>f.time>=all[0].time);parts.push(useful);if(globalThis.ChartWorkspace?.isMulti()){fundNote='최근 구간 · 과거 이동 시 추가 조회';break;}status(`${ex} · ${all.length.toLocaleString()}봉 / 펀딩비 ${parts.reduce((n,a)=>n+a.length,0).toLocaleString()}건 수집 중`);
  const edge=ex==='BINANCE'?rows.at(-1).time:rows[0].time;if(edge===previous){fundNote='API 페이지 반복: 제공 범위까지만 표시';break;}previous=edge;cursor=FundingEngine.nextHistoryCursor(ex,rows);if((ex==='BINANCE'&&cursor>=Date.now())||(ex!=='BINANCE'&&edge<=all[0].time)){fundNote='캔들 구간 수집 완료';break;}await pause(ex==='BINGX'?1150:350,signal);}
@@ -1455,7 +1500,7 @@ async function collectMarketHistory({ex,symbol,int,id,signal}){
  calculateStrategySignals();
  if (typeof renderSignalMarkers === 'function') renderSignalMarkers(all.slice(windowStart, windowEnd));
  $('coverage').textContent=`캔들: ${date(all[0].time)} ~ ${date(all.at(-1).time)} (${candleNote}) · 펀딩비: ${rates.length?date(rates[0].time)+' ~ '+date(rates.at(-1).time):'확인된 기록 없음'} (${fundNote||'미수집'}) · 선택 거래소의 정산 기록(봉 내 최저율) · 노란선: 페이지에서 관측한 현재 미정산율 · 막대: 정산 기록 · 기록 없는 구간은 공백${unmappedFunding.length?' · 캔들 미연결 '+unmappedFunding.length+'건':''}. ${ex==='OKX'?'OKX 펀딩비 API는 최근 3개월 제공. ':''}${ex==='MEXC'?'거래량 단위: 계약 수. ':'거래량 단위: 기초자산. '}`;
- status(`${ex} ${symbol} · ${all.length.toLocaleString()}봉 / 펀딩비 ${rates.length.toLocaleString()}건`,!rates.length);
+ status(`${typeof marketName==='function'?marketName(ex,symbol):ex+' '+symbol} · ${all.length.toLocaleString()}봉 / 펀딩비 ${rates.length.toLocaleString()}건`,!rates.length);
 }
 $('searchBtn').onclick=loadData;$('symbolInput').onkeydown=e=>{if(e.key==='Enter')loadData();};$('stopBtn').onclick=()=>{controller?.abort();status('과거 전체 수집 중지 · 실시간 갱신과 이동한 구간 조회는 계속됩니다.');};
 $('oldestBtn').onclick=()=>{chartDateFocus=null;renderWindow(0);};$('latestBtn').onclick=()=>{chartDateFocus=null;renderWindow(all.length-1);};

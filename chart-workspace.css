@@ -435,3 +435,21 @@ html[data-theme="light"] .usd-rate-hint{color:#15803d}
 .usd-rate-row .usd-rate.usd-rate-in-row{height:26px;padding:0 10px;gap:5px;font-size:11px}
 .usd-rate-row .usd-rate.usd-rate-in-row b{font-size:13px}
 html[data-theme="light"] .usd-rate-row{background:#f1f5f9;border-top-color:#cbd5e1}
+/* 달러 시세: 누를 수 있는 항목(환율·USDT·김프) */
+.usd-rate .usd-rate-open{cursor:pointer;border-radius:5px;padding:1px 3px;transition:background-color .15s}
+.usd-rate .usd-rate-open:hover,.usd-rate .usd-rate-open:focus-visible{background:#1e3a8a66;outline:1px solid #60a5fa}
+html[data-theme="light"] .usd-rate .usd-rate-open:hover,html[data-theme="light"] .usd-rate .usd-rate-open:focus-visible{background:#dbeafe}
+/* 달러·김프 차트 열기 확인 창(화면 가운데, 전체화면에서도 위에 보임) */
+.rate-chart-dialog{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:18px 18px 14px;border:1px solid #3b82f6;border-radius:14px;background:#0f172a;color:#e2e8f0;box-shadow:0 18px 48px #000c}
+.rate-chart-dialog::backdrop{background:#020617b3}
+.rate-chart-dialog h2{margin:0 0 8px;font-size:17px;line-height:1.35;color:#f8fafc}
+.rate-chart-dialog .rate-chart-target{margin:0 0 10px;padding:8px 10px;border-radius:8px;background:#1e3a8a55;color:#bfdbfe;font-size:13px;font-weight:700}
+.rate-chart-dialog .rate-chart-notes{margin:0 0 14px;padding-left:18px;color:#cbd5e1;font-size:12.5px;line-height:1.55}
+.rate-chart-dialog .rate-chart-actions{display:flex;justify-content:flex-end;gap:8px}
+.rate-chart-dialog .rate-chart-actions button{min-width:84px;min-height:40px;padding:0 14px;border-radius:8px;font-size:14px;font-weight:800;cursor:pointer;border:1px solid #2563eb;background:#2563eb;color:#fff}
+.rate-chart-dialog .rate-chart-actions button.secondary{background:transparent;border-color:#475569;color:#e2e8f0}
+html[data-theme="light"] .rate-chart-dialog{background:#fff;color:#0f172a}
+html[data-theme="light"] .rate-chart-dialog h2{color:#0f172a}
+html[data-theme="light"] .rate-chart-dialog .rate-chart-target{background:#dbeafe;color:#1e3a8a}
+html[data-theme="light"] .rate-chart-dialog .rate-chart-notes{color:#334155}
+html[data-theme="light"] .rate-chart-dialog .rate-chart-actions button.secondary{color:#0f172a;border-color:#94a3b8}
