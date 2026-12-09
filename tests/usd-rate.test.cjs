@@ -17,3 +17,7 @@ test('daily change: dunamu change from the signed amount (or rate+direction) and
 test('header shows daily % for forex and USDT and colors kimchi/daily % green for + and red for -',()=>{
  const fs=require('fs'),path=require('path');const css=fs.readFileSync(path.join(__dirname,'..','chart-workspace.css'),'utf8'),src=fs.readFileSync(path.join(__dirname,'..','usd-rate.js'),'utf8');
  assert.match(src,/data-chg/);assert.match(src,/usd-rate-name">김프/);assert.match(css,/\.usd-rate \.usd-rate-premium\.pos\{color:#4ade80\}/);assert.match(css,/\.usd-rate \.usd-rate-premium\.neg\{color:#f87171\}/);assert.match(css,/\.usd-rate \.usd-rate-chg\.neg\{color:#f87171/);});
+test('kimchi is a colored badge and the chip auto-fits narrow phones (wraps to two lines instead of cutting the kimchi number)',()=>{
+ const fs=require('fs'),path=require('path');const css=fs.readFileSync(path.join(__dirname,'..','chart-workspace.css'),'utf8'),src=fs.readFileSync(path.join(__dirname,'..','usd-rate.js'),'utf8');
+ assert.match(css,/\.usd-rate \.usd-rate-premium\.pos b\{background:#16a34a2e!important\}/);assert.match(css,/\.usd-rate\[data-fit="5"\]:not\(\.usd-rate-in-bar\)\{flex-wrap:wrap/);
+ assert.match(src,/function fit\(\)\{fitFrame=0;/);assert.match(src,/let level=0;delete host\.dataset\.fit;/);assert.match(src,/innerWidth-box\.left-4/);});

@@ -495,3 +495,26 @@ html[data-theme="light"] .usd-rate .usd-rate-chg.neg{background:#fee2e2}
 /* 휴대폰 전체화면 줄: 등락률이 들어가도 한 줄에 다 보이게 '원' 글자를 빼고 간격을 줄임 */
 @media(max-width:700px){.usd-rate-row .usd-rate.usd-rate-in-row{gap:3px;padding:0 6px}.usd-rate-row .usd-rate.usd-rate-in-row .usd-rate-unit{display:none}.usd-rate-row .usd-rate.usd-rate-in-row .usd-rate-chg{margin-left:1px}}
 @media(max-width:380px){.usd-rate .usd-rate-chg{font-size:9.5px;padding:0 2px}.usd-rate-sep{display:none}}
+/* 김프도 하루 %처럼 색 배지(+초록, -빨강) */
+.usd-rate .usd-rate-premium b{padding:0 5px!important;border-radius:4px;background:#1e293b!important;line-height:17px}
+.usd-rate .usd-rate-premium.pos b{background:#16a34a2e!important}
+.usd-rate .usd-rate-premium.neg b{background:#dc26262e!important}
+html[data-theme="light"] .usd-rate .usd-rate-premium b{background:#e2e8f0!important}
+html[data-theme="light"] .usd-rate .usd-rate-premium.pos b{background:#dcfce7!important}
+html[data-theme="light"] .usd-rate .usd-rate-premium.neg b{background:#fee2e2!important}
+/* 자동 맞춤 단계(usd-rate.js fit): 넘치면 덜 중요한 것부터 줄여 김프 숫자까지 다 보이게 */
+.usd-rate[data-fit] .usd-rate-unit{display:none}
+.usd-rate[data-fit="2"],.usd-rate[data-fit="3"],.usd-rate[data-fit="4"],.usd-rate[data-fit="5"]{gap:3px!important;padding:0 5px!important}
+.usd-rate:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"]) .usd-rate-sep{display:none}
+.usd-rate:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"]) .usd-rate-chg{margin-left:1px;padding:0 3px}
+.usd-rate:is([data-fit="3"],[data-fit="4"],[data-fit="5"]) b{font-size:12px!important}
+.usd-rate:is([data-fit="3"],[data-fit="4"],[data-fit="5"]) .usd-rate-chg{font-size:9.5px}
+.usd-rate:is([data-fit="3"],[data-fit="4"],[data-fit="5"]) .usd-rate-premium b{font-size:11.5px!important}
+.usd-rate:is([data-fit="4"],[data-fit="5"]) .usd-rate-name{font-size:9px!important}
+/* 5단계: 그래도 넘치면 숨기지 않고 두 줄로(김프가 아래 줄로 내려감). 아래 막대 안에서는 높이가 고정이라 하루 %만 숨김 */
+.usd-rate[data-fit="5"]:not(.usd-rate-in-bar){flex-wrap:wrap;height:auto!important;min-height:30px;row-gap:2px;padding:3px 6px!important;justify-content:center;white-space:normal}
+.usd-rate[data-fit="5"]:not(.usd-rate-in-bar) .usd-rate-item,.usd-rate[data-fit="5"]:not(.usd-rate-in-bar) .usd-rate-premium{white-space:nowrap}
+.usd-rate.usd-rate-in-bar[data-fit="5"] .usd-rate-chg{display:none!important}
+/* 좁은 휴대폰에서 달러 시세가 화면 밖으로 나가지 않게 화면 폭 안으로 제한(넘치면 자동 맞춤 단계가 줄임) */
+.usd-rate-block{max-width:100%;min-width:0}
+.usd-rate-block .usd-rate{max-width:calc(100vw - 16px)}

@@ -61,6 +61,7 @@
     +(p===null?'':'\n김치 프리미엄: '+(p>=0?'+':'')+p.toFixed(2)+'% (USDT ÷ 환율 − 1)')+(Number.isFinite(state.forexChange)?'\n환율 전일 대비: '+pctText(state.forexChange):'')+(Number.isFinite(state.usdtChange)?'\nUSDT 전일 대비: '+pctText(state.usdtChange):'');
    host.classList.toggle('usd-rate-stale',state.forex===null&&state.usdt===null);
    host.querySelector('[data-kind="forex"]').classList.toggle('usd-rate-cached',!!state.forexCached);host.querySelector('[data-kind="usdt"]').classList.toggle('usd-rate-cached',!!state.usdtCached);premEl.classList.toggle('usd-rate-cached',!!(state.forexCached||state.usdtCached));
+   fitSoon();
   }
   function setUsdt(value,time,via,change){if(!(Number.isFinite(value)&&value>0))return;const prev={usdt:state.usdt};state.usdt=value;if(Number.isFinite(change))state.usdtChange=change;state.usdtTime=time||now();state.usdtVia=via;state.usdtCached=false;render(prev);saveSoon();}
   function setForex(r,source){const prev={forex:state.forex};state.forex=r.value;state.forexTime=r.time;state.forexSource=source;
@@ -109,8 +110,20 @@
   const onVisible=()=>{if(doc.hidden){try{ws?.close();}catch{}stopRest();return;}wsFails=Math.min(wsFails,2);void pollForex();if(!ws)openWs();if(!ws)startRest();};
   doc.addEventListener('visibilitychange',onVisible);
   // 웹소켓 연결을 기다리지 않고 USDT 현재가를 한 번 바로 받아 둡니다.
+  // [자동 맞춤] 칸이 좁아 글자가 넘치면(휴대폰·큰 글꼴 설정) 덜 중요한 것부터 단계별로 줄입니다.
+  // 1: '원' 숨김 → 2: 간격·여백 축소, '·' 숨김 → 3: 글자 1px 작게 → 4: 이름(환율·USDT·김프)을 작게 → 5: 두 줄로(아무것도 숨기지 않음, 아래 막대 안에서만 하루 % 숨김)
+  let fitFrame=0;
+  function fit(){fitFrame=0;if(state.disposed||!host.isConnected)return;let level=0;delete host.dataset.fit;
+   // 화면 오른쪽 끝도 넘지 않게(부모가 더 넓어도)
+   const over=()=>{const box=host.getBoundingClientRect?.(),room=box&&typeof innerWidth==='number'?innerWidth-box.left-4:Infinity;return host.scrollWidth>Math.min(host.clientWidth,room)+1;};
+   while(level<5&&over()){level++;host.dataset.fit=String(level);}
+   if(level===0)delete host.dataset.fit;}
+  function fitSoon(){if(fitFrame||typeof requestAnimationFrame!=='function')return;fitFrame=requestAnimationFrame(fit);}
+  try{if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(()=>fitSoon());ro.observe(host);if(host.parentElement)ro.observe(host.parentElement);state.fitObserver=ro;}}catch{}
+  // 화면 위치를 옮길 때(전체화면 아래 막대·줄)도 다시 맞춤
+  try{new MutationObserver(()=>fitSoon()).observe(host,{attributes:true,attributeFilter:['class']});}catch{}
   render();void pollForex();schedule();openWs();if(!WebSocketImpl)startRest();else void pollRest();
-  return {state,dispose(){state.disposed=true;clearTimeout(saveTimer);doc.removeEventListener('visibilitychange',onVisible);clearInterval(forexTimer);stopRest();clearTimeout(wsRetry);try{ws?.close();}catch{}},_render:render,_setUsdt:setUsdt,_setForex:setForex};
+  return {state,dispose(){state.disposed=true;try{state.fitObserver?.disconnect();}catch{}clearTimeout(saveTimer);doc.removeEventListener('visibilitychange',onVisible);clearInterval(forexTimer);stopRest();clearTimeout(wsRetry);try{ws?.close();}catch{}},_render:render,_setUsdt:setUsdt,_setForex:setForex};
  }
  return {mount,premium,won,pctText,dunamuChange,FOREX_SOURCES,UPBIT_WS,UPBIT_REST};
 });
