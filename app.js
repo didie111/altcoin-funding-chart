@@ -40,9 +40,29 @@ let funding=chart.addSeries(LC.HistogramSeries,{priceFormat:{type:'custom',minMo
 function fundingLiveOptions(){return {color:'#fbbf24',lineWidth:2,lineStyle:LC.LineStyle.Dashed,title:'현재',priceFormat:{type:'custom',minMove:.000001,formatter:v=>ChartData.fundingPercent(v,compactAxisLabels?4:6)},lastValueVisible:true,priceLineVisible:true,priceLineStyle:LC.LineStyle.Dashed,pointMarkersVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:original=>{const info=original();return info?.priceRange?{...info,priceRange:{minValue:Math.min(0,info.priceRange.minValue),maxValue:Math.max(0,info.priceRange.maxValue)}}:null;}};}
 let fundingLive=chart.addSeries(LC.LineSeries,fundingLiveOptions(),2);
 // 지표 사이 가로 구분선: 누르고 있는 동안(마우스·터치) 파란 선과 "⇕ 높이 조절" 표시로 선택된 것을 보여 줍니다.
-(()=>{const host=$('unified-chart');let active=null;
- const end=()=>{if(!active)return;active.classList.remove('pane-separator-active');host.classList.remove('pane-resizing');active=null;};
- host.addEventListener('pointerdown',event=>{const td=event.target.closest?.('td[colspan="3"]');if(!td||!host.contains(td))return;end();active=td;td.classList.add('pane-separator-active');host.classList.add('pane-resizing');},{capture:true});
+// [트레이딩뷰처럼 지표 구분선 끌기] 차트 라이브러리 기본은 바로 위·아래 패널만 바꿔서, 아래 패널이 최소 높이면 더 내릴 수 없었습니다.
+// 이제 구분선을 위로 올리면 위쪽 패널들이 차례로 줄고(바로 위부터), 아래로 내리면 아래쪽 패널들이 차례로 줄어(바로 아래부터)
+// 위·아래 어느 방향이든 끝까지 늘리고 줄일 수 있습니다. 패널은 최소 30px. 놓으면 높이 비율을 저장합니다.
+const PANE_MIN_HEIGHT=30;
+function cascadePaneHeights(heights,index,dy,min=PANE_MIN_HEIGHT){
+ const h=heights.slice();if(!(index>=0&&index<h.length-1)||!dy)return h;
+ let need=Math.abs(dy);const shrink=dy>0?[...h.keys()].slice(index+1):[...h.keys()].slice(0,index+1).reverse(),grow=dy>0?index:index+1;
+ let moved=0;for(const i of shrink){if(need<=0)break;const take=Math.max(0,Math.min(need,h[i]-min));h[i]-=take;need-=take;moved+=take;}
+ h[grow]+=moved;return h;
+}
+(()=>{const host=$('unified-chart');let active=null,drag=null;
+ const end=()=>{if(drag){const d=drag;drag=null;if(d.frame)cancelAnimationFrame(d.frame);if(d.moved){applyDrag(d);try{studyPanels?.save?.();}catch{}}}if(!active)return;active.classList.remove('pane-separator-active');host.classList.remove('pane-resizing');active=null;};
+ function applyDrag(d){const next=cascadePaneHeights(d.start,d.index,d.y-d.startY);const panes=chart.panes();next.forEach((value,i)=>{try{panes[i]?.setStretchFactor(Math.max(.01,value));}catch{}});}
+ const separatorOf=event=>{const td=event.target.closest?.('td[colspan="3"]');return td&&host.contains(td)?td:null;};
+ // 라이브러리 기본 끌기는 막고(같은 구분선에서 시작하는 마우스·터치), 위 방식으로 직접 처리
+ for(const type of ['mousedown','touchstart'])host.addEventListener(type,event=>{if(separatorOf(event)){event.stopPropagation();if(type==='mousedown')event.preventDefault();}},{capture:true,passive:false});
+ host.addEventListener('pointerdown',event=>{const td=separatorOf(event);if(!td)return;if(event.button!==undefined&&event.button!==0)return;
+  event.stopPropagation();event.preventDefault();end();active=td;td.classList.add('pane-separator-active');host.classList.add('pane-resizing');
+  const seps=[...host.querySelectorAll('td[colspan="3"]')],index=seps.indexOf(td),panes=chart.panes();if(index<0||index>=panes.length-1)return;
+  drag={id:event.pointerId,index,startY:event.clientY,y:event.clientY,start:panes.map(p=>p.getHeight()),moved:false,frame:0};try{host.setPointerCapture?.(event.pointerId);}catch{}
+ },{capture:true});
+ host.addEventListener('pointermove',event=>{if(!drag||event.pointerId!==drag.id)return;event.stopPropagation();event.preventDefault();drag.y=event.clientY;if(!drag.moved&&Math.abs(drag.y-drag.startY)<2)return;drag.moved=true;if(drag.frame)return;const d=drag;d.frame=requestAnimationFrame(()=>{d.frame=0;if(drag===d)applyDrag(d);});},{capture:true});
+ for(const type of ['pointerup','pointercancel'])host.addEventListener(type,event=>{if(drag&&event.pointerId===drag.id){event.stopPropagation();try{host.releasePointerCapture?.(event.pointerId);}catch{}}end();},{capture:true});
  for(const type of ['pointerup','pointercancel','blur'])window.addEventListener(type,end,{capture:true});
 })();
 let settlementCycle=chart.addSeries(LC.HistogramSeries,{priceFormat:{type:'custom',minMove:1,formatter:v=>compactAxisLabels?Number(v.toFixed(1))+'h':Number(v.toFixed(2))+'시간'},lastValueVisible:false,priceLineVisible:false},3);
@@ -418,7 +438,21 @@ function renderChartChange(){
  chartChange.dataset.dir=c>0?'up':c<0?'down':'flat';chartChange.dataset.big=String(Math.abs(c)>=20);
  chartChange.title=(m.ex==='SPECIAL'?(m.symbol==='KIMCHI'?'현재 김치 프리미엄 ':m.symbol==='USDKRW'?'원·달러 환율 전일 대비 ':'업비트 USDT 전일 대비 ')+text+' · 위쪽 달러 시세 기준':'24시간 변동률 '+text+' · 거래소 시세 기준')+' · '+new Date(v.at).toLocaleTimeString('ko-KR',{hour12:false});
 }
-function setChartChange(value){chartChangeValue=value||null;renderChartChange();}
+function setChartChange(value){chartChangeValue=value||null;renderChartChange();placeChartChangeMini();}
+// [좁은 칸 등락률] 칸이 좁아 위쪽 막대의 등락률 배지가 숨겨질 때(휴대폰 4분할 등) 가격 차트 오른쪽 위(가격 눈금 바로 왼쪽)에 작게 보여 줍니다.
+const chartChangeMini=document.createElement('div');chartChangeMini.id='chartChangeMini';chartChangeMini.hidden=true;chartChangeMini.setAttribute('aria-hidden','true');
+function placeChartChangeMini(){
+ try{if(!chartChangeMini.isConnected)rulerHost.append(chartChangeMini);
+  const show=!chartChange.hidden&&getComputedStyle(chartChange).display==='none';
+  if(chartChangeMini.hidden===show)chartChangeMini.hidden=!show;if(!show)return;
+  if(chartChangeMini.textContent!==chartChange.textContent)chartChangeMini.textContent=chartChange.textContent;
+  chartChangeMini.dataset.dir=chartChange.dataset.dir||'flat';chartChangeMini.dataset.big=chartChange.dataset.big||'false';chartChangeMini.title=chartChange.title;
+  const right=Math.round((chart.priceScale('right').width?.()||0)+4)+'px';if(chartChangeMini.style.right!==right)chartChangeMini.style.right=right;
+  // 가격 패널 이름표(가격 👁 ⚙ …) 바로 아래에 둬서 버튼을 가리지 않게
+  const hb=rulerHost.getBoundingClientRect(),header=[...rulerHost.querySelectorAll('.pane-header')].find(e=>e.offsetWidth>0&&e.getBoundingClientRect().top>=hb.top-1);const top=Math.round(header?header.getBoundingClientRect().bottom-hb.top+4:4)+'px';if(chartChangeMini.style.top!==top)chartChangeMini.style.top=top;
+ }catch{}
+}
+try{new ResizeObserver(()=>placeChartChangeMini()).observe($('chartTopbar')||rulerHost);}catch{}
 const chartSymbolLabel=$('chartSymbolLabel');
 for (const type of ['pointerdown', 'dblclick', 'wheel']) {
   chartIdentityControls.addEventListener(type, e => {
@@ -432,7 +466,7 @@ const cursorPrice=document.createElement('div');cursorPrice.id='chartCursorPrice
 const wallTimeFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
 function placeChartClock(){
  const now=Date.now()/1000,latest=all.at(-1),pane=pricePane(),step=duration[loadedMarket?.int],width=chart.timeScale().width();
- wallClock.textContent=wallTimeFormat.format(new Date())+' UTC+9';setStyle(wallClock,'right','4px');setStyle(wallClock,'bottom','3px');
+ placeChartChangeMini();wallClock.textContent=wallTimeFormat.format(new Date())+' UTC+9';setStyle(wallClock,'right','4px');setStyle(wallClock,'bottom','3px');
  const y=latest?candles.priceToCoordinate(latest.close):null;
  const live=latest&&step&&latest.time<=now&&TimeframeEngine.end(latest.time,loadedMarket.int)>now;
  priceClock.hidden=!pane||studyPanels?.priceCollapsed()||y===null||y<0||y>pane.height||windowEnd!==all.length;
