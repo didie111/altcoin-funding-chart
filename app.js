@@ -18,7 +18,7 @@ const chart = LC.createChart($('unified-chart'), {
  autoSize:true, layout:{background:{type:'solid',color:'#111827'},textColor:'#9ca3af',panes:{separatorColor:'#374151',separatorHoverColor:'#4b5563'}},
  grid:{vertLines:{color:'#1f2937'},horzLines:{color:'#1f2937'}},
  crosshair:{mode:LC.CrosshairMode.Normal},handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:false}},rightPriceScale:{minimumWidth:100,borderColor:'#374151'},
- timeScale:{timeVisible:true,secondsVisible:false,rightOffset:3,shiftVisibleRangeOnNewBar:false,lockVisibleTimeRangeOnResize:true,tickMarkFormatter:tickLabel},localization:{locale:'ko-KR',timeFormatter:t=>fullFmt.format(new Date(Number(t)*1000))}
+ timeScale:{timeVisible:true,secondsVisible:false,rightOffset:3,shiftVisibleRangeOnNewBar:false,lockVisibleTimeRangeOnResize:false,tickMarkFormatter:tickLabel},localization:{locale:'ko-KR',timeFormatter:t=>fullFmt.format(new Date(Number(t)*1000))}
 });
 // 밝은/어두운 모드: 차트 배경·눈금·글자색을 테마에 맞춥니다(캔들 색은 같음).
 if(globalThis.ChartTheme){chart.applyOptions(ChartTheme.chartOptions());ChartTheme.subscribe(()=>{chart.applyOptions(ChartTheme.chartOptions());schedule?.();});}
@@ -1014,7 +1014,9 @@ function renderWindow(center,focus=true,span=240,preservedRange=null){if(!all.le
    resetScales();
    chart.timeScale().setVisibleLogicalRange({from: sIdx - windowStart, to: eIdx});
   } else {
-   const ix=Math.max(0,Math.min(part.length-1,center-windowStart));resetScales();const rng=centeredRange(ix,Math.min(span,Math.max(20,all.length*1.2)));if(center>=all.length-1)latestOffset=rng.to-ix;chart.timeScale().setVisibleLogicalRange(rng);
+   const ix=Math.max(0,Math.min(part.length-1,center-windowStart));resetScales();const width=Math.min(span,Math.max(20,all.length*1.2));
+   // 최신 봉으로 갈 때는 트레이딩뷰처럼 최신 봉을 오른쪽에(빈칸은 화면의 약 5%, 최대 12봉). 예전엔 가운데에 놓여 오른쪽 절반이 비었습니다.
+   const gap=Math.min(12,Math.max(3,width*.05)),rng=center>=all.length-1?{from:ix+gap-width,to:ix+gap}:centeredRange(ix,width);if(center>=all.length-1)latestOffset=rng.to-ix;chart.timeScale().setVisibleLogicalRange(rng);
   }
  }else if(preservedRange){chart.timeScale().setVisibleLogicalRange({from:preservedRange.from-windowStart,to:preservedRange.to-windowStart});}requestAnimationFrame(()=>{changingWindow=false;schedule();scheduleVisibleHistory();});}
 function renderList(){signalSidebar?.publish();}
@@ -1341,26 +1343,53 @@ async function settleChartView(id){
 const CHART_VIEW_KEY='funding-chart-view-v1';let chartViewSaveTimer=0;
 // 저장할 때 "몇 분할·최대화·전체화면에서 본 모습인지"도 같이 적어, 다시 열 때 같은 모습의 값을 먼저 씁니다(없으면 마지막 값).
 function viewPresentation(){try{return globalThis.ChartWorkspace?.presentationKey?.()||'1||';}catch{return '1||';}}
-function savedChartView(int=loadedMarket?.int){const stored=cellRead(CHART_VIEW_KEY);const ok=v=>v&&Number.isFinite(v.span)&&v.span>=5?v:null;if(!stored||typeof stored!=='object')return null;return ok(stored[int+'@'+viewPresentation()])||ok(stored[int]);}
+// [트레이딩뷰처럼] 캔들 폭은 타임프레임·분할과 상관없이 칸마다 하나('*'). 예전 타임프레임별 값은 '*'가 없을 때만 씁니다.
+function savedChartView(int=loadedMarket?.int){const stored=cellRead(CHART_VIEW_KEY);const ok=v=>v&&(Number.isFinite(v.barSpacing)&&v.barSpacing>0||Number.isFinite(v.span)&&v.span>=5)?v:null;if(!stored||typeof stored!=='object')return null;return ok(stored['*'])||ok(stored[int]);}
 function rememberChartView(){clearTimeout(chartViewSaveTimer);chartViewSaveTimer=setTimeout(()=>{
  if(!all.length||changingWindow||chartViewRestoring||layoutResizing||!loadedMarket?.int)return;const range=chart.timeScale().getVisibleLogicalRange();if(!range)return;const span=range.to-range.from;if(!(span>=5&&span<=5000))return;
  const lastLocal=all.length-1-windowStart,following=windowEnd===all.length&&range.to>=lastLocal-.5,saved=cellRead(CHART_VIEW_KEY),next=saved&&typeof saved==='object'?{...saved}:{};
- const prev=next[loadedMarket.int]||{};const width=chart.timeScale().width();next[loadedMarket.int]={span:+span.toFixed(2),barSpacing:Number.isFinite(chart.timeScale().options().barSpacing)?+chart.timeScale().options().barSpacing.toFixed(3):width>0?+(width/(span+1)).toFixed(3):(prev.barSpacing??null),rightGap:following?+(range.to-lastLocal).toFixed(2):(Number.isFinite(prev.rightGap)?prev.rightGap:null)};next[loadedMarket.int+'@'+viewPresentation()]=next[loadedMarket.int];cellWrite(CHART_VIEW_KEY,next);},700);}
+ const prev=next[loadedMarket.int]||{};const width=chart.timeScale().width();next[loadedMarket.int]={span:+span.toFixed(2),barSpacing:Number.isFinite(chart.timeScale().options().barSpacing)?+chart.timeScale().options().barSpacing.toFixed(3):width>0?+(width/(span+1)).toFixed(3):(prev.barSpacing??null),rightGap:following?+(range.to-lastLocal).toFixed(2):(Number.isFinite(prev.rightGap)?prev.rightGap:null)};next[loadedMarket.int+'@'+viewPresentation()]=next[loadedMarket.int];
+ // 과거를 보던 중이면 그 날짜(왼쪽 끝)도 저장: 분할을 바꿔 칸이 다시 만들어져도(30분 안) 보던 날짜로 돌아옵니다.
+ const leftIndex=Math.max(0,Math.min(all.length-1,windowStart+Math.round(range.from)));
+ next['*']={...next[loadedMarket.int],barSpacing:Number.isFinite(desiredSpacing)&&desiredSpacing>0?+desiredSpacing.toFixed(3):next[loadedMarket.int].barSpacing,follow:following,leftTime:following?null:all[leftIndex].time,at:Date.now()};cellWrite(CHART_VIEW_KEY,next);},700);}
 // 칸(iframe) 크기는 열린 뒤에 바뀔 수 있어 "봉 하나의 폭(px)"과 "최신 봉 오른쪽 여백(봉 수)"으로 되살립니다(창 크기가 달라도 같은 확대 정도).
 let chartViewRestoring=false;
-function openSavedChartView(){const v=savedChartView();renderWindow(all.length-1);/* 새로 연 차트: 이전 칸 모습 기억은 버림(저장값이 기준) */try{layoutViews.clear();}catch{}if(!v)return;chartViewRestoring=true;
+let timeframeCarry=null;
+function captureTimeframeCarry(){
+ const ts=chart.timeScale(),range=ts.getVisibleLogicalRange(),width=ts.width();if(!range||!(width>40))return null;
+ const lastLocal=all.length-1-windowStart,follow=windowEnd===all.length&&range.to>=lastLocal-.5;
+ const leftIndex=Math.max(0,Math.min(all.length-1,windowStart+Math.round(range.from)));
+ return {follow,leftTime:all[leftIndex].time,spacing:desiredSpacing??ts.options().barSpacing,rightGap:range.to-lastLocal,span:range.to-range.from,width};
+}
+// 과거를 보던 중 타임프레임을 바꾼 경우: 날짜 이동으로 그 근처를 받은 뒤, 왼쪽 끝을 보던 날짜에 맞추고 캔들 폭을 그대로 둡니다.
+function applyTimeframeCarry(carry){
+ if(!all.length)return;const ts=chart.timeScale(),width=ts.width()||carry.width,spacing=Math.max(.5,Math.min(80,carry.spacing)),bars=Math.max(5,width/spacing-1);
+ let left=Math.max(0,Math.min(all.length-1,lowerBound(all,carry.leftTime)));if(left>0&&all[left].time>carry.leftTime)left--;/* 그 시각이 들어 있는 봉부터 */
+ const center=Math.min(all.length-1,Math.round(left+bars/2));
+ renderWindow(center,false,bars);const from=left-windowStart;ts.applyOptions({barSpacing:spacing});ts.setVisibleLogicalRange({from,to:from+bars});
+ desiredSpacing=spacing;appliedSpacing=ts.options().barSpacing;chartDateFocus={id:run,time:all[center].time,span:bars,carry:true,leftTime:carry.leftTime};
+}
+function openSavedChartView(){const carry=timeframeCarry?.id===run&&timeframeCarry.follow?timeframeCarry:null;const v=carry?{barSpacing:carry.spacing,rightGap:carry.rightGap,span:carry.span}:savedChartView();renderWindow(all.length-1);/* 새로 연 차트: 이전 칸 모습 기억은 버림(저장값이 기준) */try{layoutViews.clear();}catch{}if(!v)return;chartViewRestoring=true;
  // 분할 칸은 처음에 폭이 0이거나 크기가 바뀌는 중일 수 있어, 폭이 자리 잡은 뒤(두 번 연속 같은 폭) 되살립니다. 그동안은 저장하지 않습니다.
  const ts=chart.timeScale(),started=performance.now();let lastWidth=-1;
  const apply=()=>{const width=ts.width();if((width<40||width!==lastWidth)&&performance.now()-started<5000){lastWidth=width;requestAnimationFrame(apply);return;}
-  const spacing=Number.isFinite(v.barSpacing)&&v.barSpacing>0?v.barSpacing:(width>0?width/(v.span+1):null);if(spacing)ts.applyOptions({barSpacing:Math.max(.5,Math.min(80,spacing))});
-  const gap=Number.isFinite(v.rightGap)?v.rightGap:null;if(gap!==null){latestOffset=gap;ts.scrollToPosition(Math.max(-5000,Math.min(500,gap)),false);}
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{chartViewRestoring=false;try{layoutStableWidth=0;snapshotLayoutView();}catch{}}));};
+  const spacing=Number.isFinite(v.barSpacing)&&v.barSpacing>0?v.barSpacing:(width>0?width/(v.span+1):null);if(spacing){ts.applyOptions({barSpacing:Math.max(.5,Math.min(80,spacing))});desiredSpacing=spacing;appliedSpacing=ts.options().barSpacing;}
+  const gap=Number.isFinite(v.rightGap)?Math.min(20,v.rightGap):null;/* 최신 봉 오른쪽 빈칸은 최대 20봉 */if(gap!==null){latestOffset=gap;ts.scrollToPosition(Math.max(-5000,Math.min(500,gap)),false);}
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{chartViewRestoring=false;try{layoutStableWidth=0;snapshotLayoutView();}catch{}
+   if(!carry&&v.follow===false&&Number.isFinite(v.leftTime)&&Date.now()-(Number(v.at)||0)<1800000)void restoreSavedPosition(v,run);}));};
  requestAnimationFrame(apply);}
+// 저장해 둔 '보던 날짜'로 조용히 이동(날짜 이동과 같은 방식, 안내선·문구 없음)
+async function restoreSavedPosition(v,id){
+ try{const int=loadedMarket?.int,step=duration[int];if(!step||id!==run)return;const ts=chart.timeScale(),width=ts.width(),spacing=Math.max(.5,Math.min(80,Number(v.barSpacing)||ts.options().barSpacing)),visible=Math.max(10,width/spacing);
+  const target=Math.min(Math.floor(Date.now()/1000)-step,v.leftTime+Math.floor(visible/2)*step);
+  await jumpToChartDate(target,controller?.signal||new AbortController().signal,int,{quiet:true});if(id!==run)return;applyTimeframeCarry({leftTime:v.leftTime,spacing,width});
+ }catch(error){if(error?.name!=='AbortError')console.warn('보던 날짜로 돌아가지 못했습니다',error);}
+}
 // [분할 수를 바꿨다 돌아와도 칸 화면 그대로] 칸이 좁아지면(예: 4→10분할) 봉 폭이 최소값(0.5px)에 걸려 보이는 봉 수가 줄고,
 // 다시 넓어져도 그 줄어든 값이 남아 확대 정도·위치가 달라졌습니다. 그래서 칸마다 "분할 수·최대화·전체화면" 조합별로
 // 보이는 봉 수와 최신 봉 기준 위치를 기억해 두고, 폭이 바뀐 뒤 자리 잡으면 그 조합의 값(처음이면 바뀌기 직전 값)으로 되돌립니다.
 // 폭이 바뀌는 동안(0.35초)은 저장하지 않아, 좁은 칸에서 줄어든 값이 원래 값을 덮어쓰지 않습니다.
-const layoutViews=new Map();let layoutResizing=false,layoutStableWidth=0,layoutSettleTimer=0;
+const layoutViews=new Map();let layoutResizing=false,layoutStableWidth=0,layoutSettleTimer=0,desiredSpacing=null,appliedSpacing=null;
 function layoutMarketKey(){return loadedMarket?loadedMarket.ex+'|'+loadedMarket.symbol+'|'+loadedMarket.int:'';}
 function startLayoutResize(){layoutResizing=true;clearTimeout(chartViewSaveTimer);clearTimeout(layoutSettleTimer);layoutSettleTimer=setTimeout(settleLayoutResize,350);}
 function snapshotLayoutView(){
@@ -1368,20 +1397,23 @@ function snapshotLayoutView(){
  if(layoutStableWidth&&Math.abs(width-layoutStableWidth)>1){startLayoutResize();return;}
  if(layoutResizing||chartViewRestoring||changingWindow||!all.length||!loadedMarket)return;
  const r=ts.getVisibleLogicalRange();if(!r||!(r.to-r.from>=2))return;layoutStableWidth=width;
- const key=viewPresentation(),snap={key,market:layoutMarketKey(),span:r.to-r.from,pos:ts.scrollPosition(),windowStart,windowEnd,total:all.length};layoutViews.set(key,snap);layoutViews.set('@last',snap);
+ // 사용자가 확대·축소한 캔들 폭(좁은 칸에서 최소 폭에 걸려 줄어든 값은 사용자 값이 아님)
+ const bs=ts.options().barSpacing;if(appliedSpacing===null||Math.abs(bs-appliedSpacing)>1e-3)desiredSpacing=bs;appliedSpacing=bs;
+ const key=viewPresentation(),snap={key,market:layoutMarketKey(),span:r.to-r.from,spacing:desiredSpacing??bs,pos:ts.scrollPosition(),windowStart,windowEnd,total:all.length};layoutViews.set(key,snap);layoutViews.set('@last',snap);
 }
 function settleLayoutResize(){
  const ts=chart.timeScale(),width=ts.width();
  if(width>40&&Math.abs(width-layoutStableWidth)>1&&layoutStableWidth&&layoutSettleTimer&&performance.now()-(settleLayoutResize.started??=performance.now())<3000&&settleLayoutResize.lastWidth!==width){settleLayoutResize.lastWidth=width;layoutSettleTimer=setTimeout(settleLayoutResize,150);return;}
  settleLayoutResize.started=undefined;settleLayoutResize.lastWidth=undefined;layoutSettleTimer=0;
- const key=viewPresentation(),own=layoutViews.get(key),before=layoutViews.get('@last'),market=layoutMarketKey();
- // 이 모습에서 본 적이 있으면 그때 값, 처음이면 바뀌기 직전 값(같은 차트·같은 구간일 때만)
- const target=[own,before].find(v=>v&&v.market===market&&v.windowStart===windowStart&&Math.abs(v.total-all.length)<=3);
+ // [트레이딩뷰처럼] 칸 크기가 바뀌어도 캔들 폭(사용자가 정한 확대)과 오른쪽 끝 위치는 그대로, 보이는 캔들 수만 달라집니다.
+ // 좁은 칸에서 최소 폭(0.5px)에 걸렸다가 다시 넓어지면 원래 캔들 폭으로 돌아갑니다.
+ const before=layoutViews.get('@last'),market=layoutMarketKey();
+ const target=before&&before.market===market&&before.windowStart===windowStart&&Math.abs(before.total-all.length)<=3?before:null;
  if(target&&width>40&&!changingWindow&&!chartViewRestoring){
-  const spacing=Math.max(.5,Math.min(80,width/(target.span+1)));/* 보이는 칸 수 = 폭÷봉 폭 − 1 */ts.applyOptions({barSpacing:spacing});ts.scrollToPosition(Math.max(-5000,Math.min(500,target.pos)),false);
+  const spacing=Math.max(.5,Math.min(80,desiredSpacing??target.spacing));ts.applyOptions({barSpacing:spacing});ts.scrollToPosition(Math.max(-5000,Math.min(500,target.pos)),false);
  }
  layoutStableWidth=width>40?width:layoutStableWidth;
- requestAnimationFrame(()=>requestAnimationFrame(()=>{layoutResizing=false;snapshotLayoutView();rememberChartView();}));
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{appliedSpacing=ts.options().barSpacing;layoutResizing=false;snapshotLayoutView();rememberChartView();}));
 }
 // 차트 칸의 바깥 폭이 바뀌면(차트 내부 폭은 한 박자 늦게 바뀜) 바로 '크기 바뀌는 중'으로 표시합니다.
 let layoutBoxWidth=0;try{new ResizeObserver(entries=>{const w=Math.round(entries.at(-1)?.contentRect?.width||0);if(w>0&&layoutBoxWidth&&Math.abs(w-layoutBoxWidth)>1&&layoutStableWidth)startLayoutResize();if(w>0)layoutBoxWidth=w;}).observe($('unified-chart'));}catch{}
@@ -1449,7 +1481,7 @@ function scheduleVisibleHistory(){
    for(const request of ChartData.historyRequests(all,absolute,duration[loadedMarket.int],Date.now()/1000,{start:t=>TimeframeEngine.start(t,loadedMarket.int),end:t=>TimeframeEngine.end(t,loadedMarket.int),shift:(t,n)=>TimeframeEngine.shift(t,loadedMarket.int,n)}))void requestChartHistory(request);
  },180);
 }
-async function jumpToChartDate(target,signal,interval=loadedMarket?.int){
+async function jumpToChartDate(target,signal,interval=loadedMarket?.int,jumpOptions={}){const quiet=!!jumpOptions?.quiet;
  if(!duration[interval])throw Error('지원하지 않는 타임프레임입니다.');
  if(loadedMarket&&interval!==loadedMarket.int){await loadData({dateTarget:target,timeframe:interval,signal});return;}
  if(!loadedMarket)throw Error('먼저 코인과 거래소를 선택하세요.');
@@ -1458,7 +1490,7 @@ async function jumpToChartDate(target,signal,interval=loadedMarket?.int){
  requestSignal.throwIfAborted();
  const span=Math.max(60,Math.min(180,chart.timeScale().getVisibleLogicalRange()?.to-chart.timeScale().getVisibleLogicalRange()?.from||180));
  let index=TimeframeEngine.indexAt(all,target,int);
- if(index>=0){chartDateFocus={id,time:target,span};selectedSignal=null;clearRuler();renderWindow(index,true,span);showLocationGuide(all[index].time,'date');status('날짜 이동 완료 · '+date(target));return;}
+ if(index>=0){chartDateFocus={id,time:target,span};selectedSignal=null;clearRuler();renderWindow(index,true,span);if(!quiet){showLocationGuide(all[index].time,'date');status('날짜 이동 완료 · '+date(target));}return;}
  const end=Math.min(Date.now(),Math.floor(TimeframeEngine.shift(target,int,Math.ceil(span/2)+10)*1000));
  const cursor=ex==='BINANCE'?Math.max(0,(target-3*86400)*1000):end;
  const [candlesResult,historyResult]=await Promise.allSettled([
@@ -1471,9 +1503,9 @@ async function jumpToChartDate(target,signal,interval=loadedMarket?.int){
  if(!rows.length)throw Error('해당 날짜의 '+$('intervalSelect').selectedOptions[0].text+' 기록을 거래소가 제공하지 않습니다. 상장일·보관 범위를 확인하세요.');
  chartDateFocus={id,time:target,span};all=uniqueSorted([...all,...rows]);
  if(historyResult.status==='fulfilled')rates=FundingEngine.merge(rates,historyResult.value.filter(row=>row.time>=rows[0].time&&row.time<TimeframeEngine.end(rows.at(-1).time,int)));
- rebuild();index=TimeframeEngine.indexAt(all,target,int);selectedSignal=null;clearRuler();renderWindow(index,true,span);showLocationGuide(all[index].time,'date');
+ rebuild();index=TimeframeEngine.indexAt(all,target,int);selectedSignal=null;clearRuler();renderWindow(index,true,span);if(!quiet)showLocationGuide(all[index].time,'date');
  $('coverage').textContent='날짜 조회: '+date(target)+' · 주변 캔들 '+date(rows[0].time)+' ~ '+date(rows.at(-1).time)+' · 거래소가 제공하는 실제 기록. 정산 기록이 없는 구간은 공백입니다.'+(historyResult.status==='rejected'?' · 이 구간의 정산 기록 조회 실패: '+fundingError(historyResult.reason):'');
- status('날짜 이동 완료 · '+date(target));
+ status(quiet?'타임프레임 변경 · 보던 날짜 유지 · '+date(target):'날짜 이동 완료 · '+date(target));
 }
 
 let lastRealExchange='BINANCE',lastRealSymbol='';
@@ -1501,18 +1533,25 @@ globalThis.openRateChartDialog=kind=>{
  dialog.onclose=()=>{if(dialog.returnValue==='open'){try{target.openSpecialChart(symbol);}catch(error){status('차트를 열지 못했습니다: '+error.message,true);}}};
  dialog.returnValue='';dialog.showModal();dialog.querySelector('[data-rate-open]').focus();
 };
-async function loadData(options={}){const dateTarget=Number.isFinite(options.dateTarget)?options.dateTarget:null;if(options.timeframe&&duration[options.timeframe])$('intervalSelect').value=options.timeframe;try{thresholds();}catch(e){if(dateTarget!==null)throw e;return status(e.message,true);}let symbol=$('symbolInput').value.trim().toUpperCase();if(!/^[A-Z0-9_-]+$/.test(symbol)){if(dateTarget!==null)throw Error('유효한 심볼을 입력하세요.');return status('유효한 심볼을 입력하세요.',true);}
+async function loadData(options={}){let dateTarget=Number.isFinite(options.dateTarget)?options.dateTarget:null;if(options.timeframe&&duration[options.timeframe])$('intervalSelect').value=options.timeframe;try{thresholds();}catch(e){if(dateTarget!==null)throw e;return status(e.message,true);}let symbol=$('symbolInput').value.trim().toUpperCase();if(!/^[A-Z0-9_-]+$/.test(symbol)){if(dateTarget!==null)throw Error('유효한 심볼을 입력하세요.');return status('유효한 심볼을 입력하세요.',true);}
  // [달러·김프 차트] 특별 차트 심볼이면 거래소를 'SPECIAL'로, 일반 코인으로 돌아오면 마지막 거래소로 되돌립니다.
  {const sel=$('exchangeSelect');let special=globalThis.SpecialMarkets?.has(symbol);
   // 달러·김프 차트를 보다가 거래소를 직접 바꾸면 마지막으로 보던 코인으로 돌아갑니다.
   if(special&&sel.value&&sel.value!=='SPECIAL'&&lastRealSymbol){symbol=lastRealSymbol;$('symbolInput').value=symbol;special=false;}
   if(special){if(sel.value!=='SPECIAL'){lastRealExchange=sel.value||lastRealExchange;sel.value='SPECIAL';}const fixed=SpecialMarkets.intervalFor(symbol,$('intervalSelect').value);if(fixed!==$('intervalSelect').value){$('intervalSelect').value=fixed;status('원·달러 환율은 하루 단위 자료라 일봉으로 엽니다.');}}else{if(sel.value==='SPECIAL'||!sel.value)sel.value=lastRealExchange||'BINANCE';lastRealExchange=sel.value;lastRealSymbol=symbol;}}
- chartDateFocus=null;clearLocationGuide();if(dateTarget===null)dateNavigation?.cancel();navigationController?.abort();navigationController=new AbortController();controller?.abort();controller=new AbortController();const signal=controller.signal,id=++run,ex=$('exchangeSelect').value,int=$('intervalSelect').value;loadedMarket={ex,symbol,int,id};globalThis.timeframeUndo?.record(loadedMarket);globalThis.ChartWorkspace?.marketChanged(loadedMarket);if(typeof renderChartChange==='function')renderChartChange();historyState={id,buffer:[],pending:new Set(),exhausted:new Set()};$('historyLoading').hidden=true;chartSymbolLabel.textContent=ex==='SPECIAL'?SpecialMarkets.info(symbol).label:FundingEngine.contract(ex,symbol);if(chartSymbolLabel.dataset)chartSymbolLabel.dataset.base=String(symbol).replace(/[-_]?USDT?$/i,'')||symbol;chartSymbolLabel.title=ex+' · '+chartSymbolLabel.textContent+' · '+$('intervalSelect').selectedOptions[0].text;busy=true;clearRuler();selectedSignal=null;for(const s of paneScaleSeries)resetCustomPriceRange(s);all=[];rates=[];signals=[];mapped.clear();strategySignals=[];signalFundingPage=0;candles.setData([]);volume?.setData([]);funding?.setData([]);settlementCycle?.setData([]);cycleMarkers?.setMarkers([]);studyPanels?.clearData();cycleHistory=[];cycleTransitions=[];cycleValues.clear();cycleFast=new Uint8Array(0);officialCycle=null;otherCycles=[];unmappedFunding=[];cycleCaption.textContent='정산 주기: 이력 수집 중';cycleBadge.hidden=true;markers.setMarkers([]);renderList();
+ // [트레이딩뷰처럼 타임프레임 바꾸기] 같은 코인에서 타임프레임만 바꾸면 캔들 폭은 그대로, 최신을 보고 있었으면 최신 그대로,
+ // 과거를 보고 있었으면 그 날짜(왼쪽 끝)를 그대로 보여 줍니다.
+ timeframeCarry=null;
+ if(dateTarget===null&&loadedMarket&&all.length&&loadedMarket.ex===$('exchangeSelect').value&&loadedMarket.symbol===symbol&&loadedMarket.int!==$('intervalSelect').value){try{timeframeCarry=captureTimeframeCarry();
+  // 이어서 타임프레임을 또 바꾸면(그 사이 차트를 움직이지 않았으면) 처음 보던 날짜를 계속 기준으로(큰 봉에서 오른쪽이 비어 최신처럼 보여도)
+  if(timeframeCarry&&chartDateFocus?.carry&&chartDateFocus.id===run&&Number.isFinite(chartDateFocus.leftTime))timeframeCarry={...timeframeCarry,follow:false,leftTime:chartDateFocus.leftTime};}catch{}}
+ if(timeframeCarry&&!timeframeCarry.follow&&duration[$('intervalSelect').value]){const visible=Math.max(10,timeframeCarry.width/timeframeCarry.spacing);dateTarget=Math.min(Math.floor(Date.now()/1000)-duration[$('intervalSelect').value],timeframeCarry.leftTime+Math.floor(visible/2)*duration[$('intervalSelect').value]);/* 미래 날짜로는 요청하지 않음 */timeframeCarry.quiet=true;}
+ chartDateFocus=null;clearLocationGuide();if(dateTarget===null)dateNavigation?.cancel();navigationController?.abort();navigationController=new AbortController();controller?.abort();controller=new AbortController();const signal=controller.signal,id=++run,ex=$('exchangeSelect').value,int=$('intervalSelect').value;loadedMarket={ex,symbol,int,id};if(timeframeCarry)timeframeCarry.id=id;globalThis.timeframeUndo?.record(loadedMarket);globalThis.ChartWorkspace?.marketChanged(loadedMarket);if(typeof renderChartChange==='function')renderChartChange();historyState={id,buffer:[],pending:new Set(),exhausted:new Set()};$('historyLoading').hidden=true;chartSymbolLabel.textContent=ex==='SPECIAL'?SpecialMarkets.info(symbol).label:FundingEngine.contract(ex,symbol);if(chartSymbolLabel.dataset)chartSymbolLabel.dataset.base=String(symbol).replace(/[-_]?USDT?$/i,'')||symbol;chartSymbolLabel.title=ex+' · '+chartSymbolLabel.textContent+' · '+$('intervalSelect').selectedOptions[0].text;busy=true;clearRuler();selectedSignal=null;for(const s of paneScaleSeries)resetCustomPriceRange(s);all=[];rates=[];signals=[];mapped.clear();strategySignals=[];signalFundingPage=0;candles.setData([]);volume?.setData([]);funding?.setData([]);settlementCycle?.setData([]);cycleMarkers?.setMarkers([]);studyPanels?.clearData();cycleHistory=[];cycleTransitions=[];cycleValues.clear();cycleFast=new Uint8Array(0);officialCycle=null;otherCycles=[];unmappedFunding=[];cycleCaption.textContent='정산 주기: 이력 수집 중';cycleBadge.hidden=true;markers.setMarkers([]);renderList();
  $('coverage').textContent='선택 거래소 USDT 무기한 선물 · 제공 가능한 이력 끝까지 수집 · 과거 구간은 날짜로 이동(Alt+G) 또는 하단 슬라이더로 이동 · 전체 이력은 계속 수집';
  status(`${typeof marketName==='function'?marketName(ex,symbol):ex+' '+symbol} · 과거 이력 수집 시작`);startFundingUpdates(ex,symbol,int,id);
  const context={ex,symbol,int,id,signal};
  if(dateTarget!==null){
-  try{await jumpToChartDate(dateTarget,AbortSignal.any([signal,options.signal||signal]),int);}
+  try{await jumpToChartDate(dateTarget,AbortSignal.any([signal,options.signal||signal]),int,{quiet:timeframeCarry?.id===id&&timeframeCarry.quiet});if(timeframeCarry?.id===id&&!timeframeCarry.follow)applyTimeframeCarry(timeframeCarry);}
   catch(error){if(id===run){busy=false;status('날짜 이동 실패: '+error.message,true);}throw error;}
   if(id!==run||signal.aborted)throw new DOMException('차트가 변경됐습니다.','AbortError');
   void collectMarketHistory(context).catch(error=>{if(id===run&&error.name!=='AbortError')status(error.message,true);});return;
@@ -1587,7 +1626,7 @@ rulerBtn.onclick=()=>chartDrawings.setTool(chartDrawings.tool==='ruler'?'cross':
 dateNavigation=bindDateNavigation({marketKey:()=>(loadedMarket?.ex||$('exchangeSelect').value)+':'+(loadedMarket?.symbol||$('symbolInput').value),currentTimeframe:()=>loadedMarket?.int||$('intervalSelect').value,currentTime:()=>Math.min(Date.now()/1000,captureChartView()?.time??Date.now()/1000),jump:jumpToChartDate});
 $('fundingRefreshBtn').onclick=()=>{if(fundingSession&&!fundingSession.abort.signal.aborted)void refreshFundingSession(fundingSession);else loadData();};
 $('fundingMinimumBtn').onclick=focusMinimumFunding;
-for(const id of ['exchangeSelect','intervalSelect'])$(id).onchange=event=>{const target=id==='intervalSelect'?chartDateFocus?.time:null;void loadData(Number.isFinite(target)?{dateTarget:target,timeframe:$('intervalSelect').value}:{}).catch(error=>{if(error.name!=='AbortError')status(error.message,true);});};
+for(const id of ['exchangeSelect','intervalSelect'])$(id).onchange=event=>{const target=id==='intervalSelect'&&!chartDateFocus?.carry?chartDateFocus?.time:null;/* 타임프레임 유지로 생긴 위치는 날짜 이동이 아님 */void loadData(Number.isFinite(target)?{dateTarget:target,timeframe:$('intervalSelect').value}:{}).catch(error=>{if(error.name!=='AbortError')status(error.message,true);});};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&fundingSession)void refreshFundingSession(fundingSession);});
 for(const p of studyPanels.active()){const s=studyPanels.primary(p);if(s&&p.stretch>0)s.getPane().setStretchFactor(p.stretch);}
 

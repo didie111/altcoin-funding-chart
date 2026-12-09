@@ -569,3 +569,17 @@ html[data-theme="light"] .chart-height-handle.is-custom .chart-height-grip{backg
 html:not(.chart-mobile-page) #chartWorkspace.chart-height-custom{flex:0 0 auto!important;height:calc(var(--chart-custom-height) + var(--chart-height-extra,10px))!important;max-height:none!important}
 .chart-mobile-page #chartWorkspace.chart-height-custom #chartGrid{flex:0 0 var(--chart-custom-height)!important;height:var(--chart-custom-height)!important;max-height:none!important}
 #chart-container:has(#chartWorkspace.chart-height-custom){overflow-y:auto;overflow-x:hidden}
+/* PC에서도 칸 경계선 손잡이가 잘 보이게: 파란 손잡이를 크게, 경계선도 옅은 파랑으로 늘 표시 */
+html:not(.chart-touch-device) .chart-splitter-grip{background:#60a5fa;box-shadow:0 0 0 1px #0b1220,0 0 6px #3b82f699}
+html:not(.chart-touch-device) .chart-splitter-row .chart-splitter-grip{width:48px;height:6px}
+html:not(.chart-touch-device) .chart-splitter-col .chart-splitter-grip{width:6px;height:48px}
+html:not(.chart-touch-device) .chart-splitter-row{height:12px;margin-top:-6px}
+html:not(.chart-touch-device) .chart-splitter-col{width:12px;margin-left:-6px}
+html:not(.chart-touch-device) .chart-splitter-row::before{top:5px}
+html:not(.chart-touch-device) .chart-splitter-col::before{left:5px}
+html:not(.chart-touch-device) .chart-splitter::before{background:#3b82f640}
+html:not(.chart-touch-device) .chart-splitter:hover::before,html:not(.chart-touch-device) .chart-splitter.dragging::before{background:#3b82f6}
+html:not(.chart-touch-device) .chart-height-grip{width:56px;height:6px;background:#60a5fa;box-shadow:0 0 6px #3b82f699}
+html:not(.chart-touch-device) .chart-height-handle{flex-basis:12px}
+html[data-theme="light"]:not(.chart-touch-device) .chart-splitter-grip,html[data-theme="light"]:not(.chart-touch-device) .chart-height-grip{background:#2563eb;box-shadow:0 0 0 1px #fff}
+html[data-theme="light"]:not(.chart-touch-device) .chart-splitter::before{background:#2563eb33}

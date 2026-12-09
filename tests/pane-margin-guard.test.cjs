@@ -64,9 +64,18 @@ test('touch devices fill the browser view instead of true fullscreen so the phon
 test('narrow phone cells show short timeframe names so the coin name stays readable',()=>{
  assert.match(source,/o\.dataset\.full\.replace\(\/\\s\*\\\(\[\^\)\]\*\\\)\\s\*\$\/,''\)/);
  const css=fs.readFileSync(path.join(__dirname,'..','chart-workspace.css'),'utf8');assert.match(css,/#chartTopbar #chartSymbolLabel\{min-width:34px!important/);});
-test('분할 수를 바꿨다 돌아와도 칸별 확대·위치가 그대로(모습별 기억, 크기 바뀌는 동안 저장 안 함, 다시 생긴 칸 설정 유지)',()=>{
- assert.match(source,/const layoutViews=new Map\(\)/);assert.match(source,/width\/\(target\.span\+1\)/);
+test('분할 수를 바꿔도 트레이딩뷰처럼 캔들 폭·위치 유지(최소 폭에 걸렸던 값 복원, 크기 바뀌는 동안 저장 안 함, 다시 생긴 칸 설정 유지)',()=>{
+ assert.match(source,/const layoutViews=new Map\(\)/);assert.match(source,/Math\.min\(80,desiredSpacing\?\?target\.spacing\)/);assert.match(source,/lockVisibleTimeRangeOnResize:false/);
  assert.match(source,/next\[loadedMarket\.int\+'@'\+viewPresentation\(\)\]=next\[loadedMarket\.int\]/);
- assert.match(source,/ok\(stored\[int\+'@'\+viewPresentation\(\)\]\)\|\|ok\(stored\[int\]\)/);
+ assert.match(source,/return ok\(stored\['\*'\]\)\|\|ok\(stored\[int\]\)/);
  const ws=fs.readFileSync(path.join(__dirname,'..','chart-workspace.js'),'utf8');
  assert.match(ws,/presentationKey:\(\)=>/);assert.match(ws,/if\(storage\.getItem\(base\+':cell'\+index\)!==null\)continue;/);});
+
+test('타임프레임을 바꿔도 트레이딩뷰처럼 캔들 폭 유지, 최신이면 최신, 과거면 보던 날짜(왼쪽 끝) 유지',()=>{
+ assert.match(source,/function captureTimeframeCarry\(\)/);assert.match(source,/function applyTimeframeCarry\(carry\)/);
+ assert.match(source,/loadedMarket\.symbol===symbol&&loadedMarket\.int!==\$\('intervalSelect'\)\.value\)\{try\{timeframeCarry=captureTimeframeCarry\(\);/);
+ assert.match(source,/const v=carry\?\{barSpacing:carry\.spacing,rightGap:carry\.rightGap,span:carry\.span\}:savedChartView\(\);/);
+ assert.match(source,/&&!chartDateFocus\?\.carry\?chartDateFocus\?\.time:null/);});
+test('분할을 바꿔 칸이 다시 만들어져도(30분 안) 보던 날짜로 조용히 돌아오고, 최신 봉은 오른쪽에 놓인다',()=>{
+ assert.match(source,/async function restoreSavedPosition\(v,id\)/);assert.match(source,/v\.follow===false&&Number\.isFinite\(v\.leftTime\)&&Date\.now\(\)-\(Number\(v\.at\)\|\|0\)<1800000/);
+ assert.match(source,/rng=center>=all\.length-1\?\{from:ix\+gap-width,to:ix\+gap\}:centeredRange\(ix,width\)/);});
