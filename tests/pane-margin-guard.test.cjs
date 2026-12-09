@@ -46,7 +46,7 @@ test('zoom, right gap and pane heights survive a reload (touch included)',()=>{
  const ind=fs.readFileSync(path.join(__dirname,'..','indicators.js'),'utf8');
  assert.match(ind,/document\.addEventListener\('touchend', saveAfterResize/);assert.match(ind,/pointerType !== 'mouse'\) saveAfterResize\(\)/);
  assert.match(source,/else openSavedChartView\(\);/);assert.match(source,/const CHART_VIEW_KEY='funding-chart-view-v1'/);
- assert.match(source,/if\(!all\.length\|\|changingWindow\|\|chartViewRestoring\|\|!loadedMarket\?\.int\)return;/);});
+ assert.match(source,/if\(!all\.length\|\|changingWindow\|\|chartViewRestoring\|\|layoutResizing\|\|!loadedMarket\?\.int\)return;/);});
 test('A (auto) and L (log) button states per pane survive a reload',()=>{
  assert.match(source,/const PANE_SCALE_KEY='funding-chart-pane-scales-v1'/);
  assert.match(source,/else openSavedChartView\(\);restorePaneScales\(\);\}/);
@@ -64,3 +64,9 @@ test('touch devices fill the browser view instead of true fullscreen so the phon
 test('narrow phone cells show short timeframe names so the coin name stays readable',()=>{
  assert.match(source,/o\.dataset\.full\.replace\(\/\\s\*\\\(\[\^\)\]\*\\\)\\s\*\$\/,''\)/);
  const css=fs.readFileSync(path.join(__dirname,'..','chart-workspace.css'),'utf8');assert.match(css,/#chartTopbar #chartSymbolLabel\{min-width:34px!important/);});
+test('분할 수를 바꿨다 돌아와도 칸별 확대·위치가 그대로(모습별 기억, 크기 바뀌는 동안 저장 안 함, 다시 생긴 칸 설정 유지)',()=>{
+ assert.match(source,/const layoutViews=new Map\(\)/);assert.match(source,/width\/\(target\.span\+1\)/);
+ assert.match(source,/next\[loadedMarket\.int\+'@'\+viewPresentation\(\)\]=next\[loadedMarket\.int\]/);
+ assert.match(source,/ok\(stored\[int\+'@'\+viewPresentation\(\)\]\)\|\|ok\(stored\[int\]\)/);
+ const ws=fs.readFileSync(path.join(__dirname,'..','chart-workspace.js'),'utf8');
+ assert.match(ws,/presentationKey:\(\)=>/);assert.match(ws,/if\(storage\.getItem\(base\+':cell'\+index\)!==null\)continue;/);});

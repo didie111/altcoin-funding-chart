@@ -11,7 +11,9 @@
  function market(value,fallback={ex:'BINANCE',symbol:'BTCUSDT',int:'4h'}){return {ex:exchangeIds.includes(value?.ex)?value.ex:fallback.ex,symbol:typeof value?.symbol==='string'&&/^[A-Z0-9_-]{1,48}$/.test(value.symbol)?value.symbol:fallback.symbol,int:timeframes.includes(value?.int)?value.int:fallback.int};}
  function preferences(value){return {layout:layoutCount(value?.layout),markets:Array.isArray(value?.markets)?value.markets.slice(0,maxCells).map(m=>m?market(m):null):[]};}
  // 새로 만든 분할 칸은 1번(기준) 차트의 지표·신호·경고 설정을 복제합니다. 그린 선은 코인별 저장이라 복제하지 않습니다.
- function seedCellSettings(storage,index){if(!storage||!(index>0))return;for(const base of cellSettingKeys){try{const value=storage.getItem(base);if(value!==null&&value!==undefined)storage.setItem(base+':cell'+index,value);}catch{}}}
+ // 새로 생기는 칸에 기준 차트 설정을 복제합니다. 단, 그 칸이 예전에 쓰던 자기 설정(지표·패널 높이·신호·경고값)이 있으면 그대로 둡니다
+ // (예: 5분할에서 꾸민 5번 칸 → 4분할 → 다시 5분할이면 5번 칸 설정 그대로).
+ function seedCellSettings(storage,index){if(!storage||!(index>0))return;for(const base of cellSettingKeys){try{if(storage.getItem(base+':cell'+index)!==null)continue;const value=storage.getItem(base);if(value!==null&&value!==undefined)storage.setItem(base+':cell'+index,value);}catch{}}}
  function assetRevision(sources){let hash=2166136261;for(const char of sources.join('|')){hash^=char.charCodeAt(0);hash=Math.imul(hash,16777619);}return (hash>>>0).toString(36);}
  function embedUrl(href,value,index,revision){const url=new URL(href);url.hash='';url.search='';url.searchParams.set('chart-embed','1');url.searchParams.set('cell',String(index));if(revision)url.searchParams.set('build',revision);const m=market(value);for(const [key,v]of Object.entries(m))url.searchParams.set(key,v);return url.href;}
  function normalMobileViewport(previous,width,height,angle){
@@ -285,7 +287,9 @@
    updateControls();marketChanged(current());if(embedded)send({type:'ready'});api.syncFullscreen?.();
    win.addEventListener('pagehide',()=>{disposed=true;api.dispose();},{once:true});
   }
-  return {openPicker,embedded,bind,marketChanged,reportStatus,selectActive,runOnActive,activeWindow,controlsChanged,drawOnActive,drawingToolChanged,editFavorite,favoritesChanged,setBacktest,signalsChanged,activeSignals,signalCommand,subscribeSignals:listener=>{signalListeners.add(listener);return ()=>signalListeners.delete(listener);},activeCell:()=>active,subscribe:listener=>{listeners.add(listener);return ()=>listeners.delete(listener);},activeMarket:()=>hasRemoteTarget()?market(markets[active],current()):current(),isMulti:()=>embedded||mode>1,layoutCount:()=>embedded?embeddedCount:mode,thresholdsChanged,activeThresholds,setActiveThresholds,visible:()=>!disposed&&!doc.hidden,requestFullscreen,requestWorkspaceFullscreen,exitWorkspaceFullscreen,restoreMaximized,fullscreenState,syncWorkspaceFullscreen,setLayout};
+  return {openPicker,embedded,bind,marketChanged,reportStatus,selectActive,runOnActive,activeWindow,controlsChanged,drawOnActive,drawingToolChanged,editFavorite,favoritesChanged,setBacktest,signalsChanged,activeSignals,signalCommand,subscribeSignals:listener=>{signalListeners.add(listener);return ()=>signalListeners.delete(listener);},activeCell:()=>active,subscribe:listener=>{listeners.add(listener);return ()=>listeners.delete(listener);},activeMarket:()=>hasRemoteTarget()?market(markets[active],current()):current(),isMulti:()=>embedded||mode>1,layoutCount:()=>embedded?embeddedCount:mode,
+   // 이 칸이 지금 어떤 크기로 보이는지(분할 수·이 칸 최대화·전체화면). 칸마다 이 조합별로 확대·위치를 따로 기억합니다.
+   presentationKey:()=>(embedded?embeddedCount:mode)+'|'+(maximized>=0&&maximized===ownCell?'max':'')+'|'+(workspaceFullscreen||!!doc.fullscreenElement?'fs':''),thresholdsChanged,activeThresholds,setActiveThresholds,visible:()=>!disposed&&!doc.hidden,requestFullscreen,requestWorkspaceFullscreen,exitWorkspaceFullscreen,restoreMaximized,fullscreenState,syncWorkspaceFullscreen,setLayout};
  }
  return {create,market,preferences,embedUrl,assetRevision,forwardPageSwipes,normalMobileViewport,seedCellSettings,cellSettingKeys,maxCells};
 });
