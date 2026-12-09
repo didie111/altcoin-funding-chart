@@ -209,7 +209,10 @@
    if(embedded||disposed||changeBusy||typeof catalog?.load!=='function')return;if(doc.hidden)return;changeBusy=true;
    try{
     const cells=cellMarkets(),byExchange=new Map();
-    for(const ex of new Set(cells.map(c=>c.market.ex))){if(ex==='SPECIAL'){byExchange.set(ex,null);continue;}try{const result=await catalog.load(ex);byExchange.set(ex,new Map((result?.rows||[]).map(r=>[r.symbol,r])));}catch{byExchange.set(ex,null);}}
+    // 달러·김프 칸: 위쪽 달러 시세(실시간)의 하루 등락률(환율·USDT)과 김프 값을 씁니다.
+    const rate=(()=>{try{return win.__usdRate?.state||null;}catch{return null;}})(),fx=rate?.forex,usdt=rate?.usdt,prem=Number.isFinite(fx)&&fx>0&&Number.isFinite(usdt)?(usdt/fx-1)*100:null;
+    byExchange.set('SPECIAL',new Map([['USDTKRW',{change:rate?.usdtChange,price:usdt}],['USDKRW',{change:rate?.forexChange,price:fx}],['KIMCHI',{change:prem,price:prem}]]));
+    for(const ex of new Set(cells.map(c=>c.market.ex))){if(ex==='SPECIAL')continue;try{const result=await catalog.load(ex);byExchange.set(ex,new Map((result?.rows||[]).map(r=>[r.symbol,r])));}catch{byExchange.set(ex,null);}}
     if(disposed)return;
     for(const cell of cells){const row=byExchange.get(cell.market.ex)?.get(cell.market.symbol),value={market:cell.market,change:Number.isFinite(row?.change)?row.change:null,price:Number.isFinite(row?.price)?row.price:null,at:Date.now()};
      if(cell.index===0)api?.setChange?.(value);else if(cell.frame)deliver(cell.frame,{type:'change',value});}

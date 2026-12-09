@@ -9,3 +9,11 @@ test('USDT comes from Upbit KRW-USDT over a websocket with a REST fallback',()=>
 test('in fullscreen the rate chip moves into the bottom bar (PC) or a thin row above it (phone) and returns afterwards',()=>{
  const fs=require('fs'),path=require('path');const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
  assert.match(app,/function placeUsdRate\(fullscreen\)/);assert.match(app,/placeUsdRate\(workspaceActive\);/);assert.match(app,/const target = !fullscreen \? home : narrow && row \? row : bar \|\| home;/);});
+test('daily change: dunamu change from the signed amount (or rate+direction) and signed percent text',()=>{
+ assert.ok(Math.abs(U.dunamuChange({signedChangePrice:5},1470)-5/1465*100)<1e-9);
+ assert.ok(Math.abs(U.dunamuChange({changeRate:0.002,change:'FALL'},1470)+0.2)<1e-9);assert.equal(U.dunamuChange({},1470),null);
+ assert.equal(U.FOREX_SOURCES[0].parse([{basePrice:1470,signedChangePrice:-3}]).change<0,true);
+ assert.equal(U.pctText(0.3534),'+0.35%');assert.equal(U.pctText(-1.2),'-1.20%');assert.equal(U.pctText(NaN),'');});
+test('header shows daily % for forex and USDT and colors kimchi/daily % green for + and red for -',()=>{
+ const fs=require('fs'),path=require('path');const css=fs.readFileSync(path.join(__dirname,'..','chart-workspace.css'),'utf8'),src=fs.readFileSync(path.join(__dirname,'..','usd-rate.js'),'utf8');
+ assert.match(src,/data-chg/);assert.match(src,/usd-rate-name">김프/);assert.match(css,/\.usd-rate \.usd-rate-premium\.pos\{color:#4ade80\}/);assert.match(css,/\.usd-rate \.usd-rate-premium\.neg\{color:#f87171\}/);assert.match(css,/\.usd-rate \.usd-rate-chg\.neg\{color:#f87171/);});

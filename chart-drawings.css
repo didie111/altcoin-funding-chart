@@ -99,3 +99,7 @@
 .chart-touch-device .drawing-dialog-heading.drawing-dialog-drag{padding-block:12px}
 /* 옮긴 막대가 지표 경계선(차트 라이브러리 z-index 50) 위에 놓여도 누를 수 있게 메뉴(60) 바로 아래로 올림 */
 .drawing-floating{z-index:55}
+/* 그리기 위에 마우스를 올렸을 때 커서: 움직일 수 있으면 이동, 점 위면 잡기, 잠겼으면 손가락 */
+[data-drawing-hover="move"],[data-drawing-hover="move"] canvas{cursor:move!important}
+[data-drawing-hover="handle"],[data-drawing-hover="handle"] canvas{cursor:grab!important}
+[data-drawing-hover="locked"],[data-drawing-hover="locked"] canvas{cursor:pointer!important}

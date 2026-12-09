@@ -416,7 +416,7 @@ function renderChartChange(){
  const c=v.change,text=(c>0?'+':'')+(Math.abs(c)>=100?c.toFixed(1):c.toFixed(2))+'%';
  if(chartChange.textContent!==text)chartChange.textContent=text;
  chartChange.dataset.dir=c>0?'up':c<0?'down':'flat';chartChange.dataset.big=String(Math.abs(c)>=20);
- chartChange.title='24시간 변동률 '+text+' · 거래소 시세 기준 · '+new Date(v.at).toLocaleTimeString('ko-KR',{hour12:false});
+ chartChange.title=(m.ex==='SPECIAL'?(m.symbol==='KIMCHI'?'현재 김치 프리미엄 ':m.symbol==='USDKRW'?'원·달러 환율 전일 대비 ':'업비트 USDT 전일 대비 ')+text+' · 위쪽 달러 시세 기준':'24시간 변동률 '+text+' · 거래소 시세 기준')+' · '+new Date(v.at).toLocaleTimeString('ko-KR',{hour12:false});
 }
 function setChartChange(value){chartChangeValue=value||null;renderChartChange();}
 const chartSymbolLabel=$('chartSymbolLabel');

@@ -476,3 +476,22 @@ html[data-theme="light"] .rate-chart-dialog .rate-chart-actions button.secondary
 [data-theme=light] .symbol-picker-row.symbol-picker-special .symbol-picker-name strong{color:#92400e}
 [data-theme=light] .symbol-picker-columns button.sorted{color:#b45309}
 .symbol-picker-star.symbol-picker-special-badge{color:#f59e0b!important}
+/* 달러 시세: 하루 등락률(환율·USDT)과 김프 — +는 초록, -는 빨강 */
+.usd-rate .usd-rate-chg{font-size:11px;font-weight:800;color:#94a3b8;margin-left:3px;padding:0 4px;border-radius:4px;background:#1e293b;line-height:16px}
+.usd-rate .usd-rate-chg.pos{color:#4ade80;background:#16a34a26}
+.usd-rate .usd-rate-chg.neg{color:#f87171;background:#dc262626}
+.usd-rate .usd-rate-premium{display:inline-flex;align-items:baseline;gap:3px}
+.usd-rate .usd-rate-premium b{font-size:13px;color:inherit;background:none;padding:0}
+.usd-rate .usd-rate-premium.pos{color:#4ade80}
+.usd-rate .usd-rate-premium.neg{color:#f87171}
+html[data-theme="light"] .usd-rate .usd-rate-chg{background:#e2e8f0;color:#475569}
+html[data-theme="light"] .usd-rate .usd-rate-chg.pos,html[data-theme="light"] .usd-rate .usd-rate-premium.pos{color:#15803d}
+html[data-theme="light"] .usd-rate .usd-rate-chg.pos{background:#dcfce7}
+html[data-theme="light"] .usd-rate .usd-rate-chg.neg,html[data-theme="light"] .usd-rate .usd-rate-premium.neg{color:#b91c1c}
+html[data-theme="light"] .usd-rate .usd-rate-chg.neg{background:#fee2e2}
+@media(max-width:700px){.usd-rate .usd-rate-chg{font-size:10px;padding:0 3px;margin-left:2px}.usd-rate .usd-rate-premium b{font-size:12px}}
+/* 아래 막대 안(좁은 자리)에서는 휴대폰에서 등락률을 숨기고 값·김프만 */
+@media(max-width:700px){.backtest-bar .usd-rate.usd-rate-in-bar .usd-rate-chg{display:none}}
+/* 휴대폰 전체화면 줄: 등락률이 들어가도 한 줄에 다 보이게 '원' 글자를 빼고 간격을 줄임 */
+@media(max-width:700px){.usd-rate-row .usd-rate.usd-rate-in-row{gap:3px;padding:0 6px}.usd-rate-row .usd-rate.usd-rate-in-row .usd-rate-unit{display:none}.usd-rate-row .usd-rate.usd-rate-in-row .usd-rate-chg{margin-left:1px}}
+@media(max-width:380px){.usd-rate .usd-rate-chg{font-size:9.5px;padding:0 2px}.usd-rate-sep{display:none}}

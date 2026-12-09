@@ -55,7 +55,7 @@
   function liveRate(){try{return root.__usdRate?.state||root.top?.__usdRate?.state||null;}catch{return null;}}
   function specialRows(ids){const st=liveRate()||{},usdt=Number.isFinite(specialTicker?.price)?specialTicker.price:st.usdt,fx=st.forex;
    return ids.map(id=>{const [label,sub]=SPECIAL_INFO[id];const value=id==='USDTKRW'?usdt:id==='USDKRW'?fx:Number.isFinite(usdt)&&Number.isFinite(fx)&&fx>0?(usdt/fx-1)*100:null;
-    return {exchange:'SPECIAL',symbol:id,base:label,sub,price:Number.isFinite(value)?value:null,unit:id==='KIMCHI'?'%':'원',change:id==='USDTKRW'&&Number.isFinite(specialTicker?.change)?specialTicker.change:null,volume:null,krwVolume:id==='USDTKRW'?specialTicker?.volume??null:null};});}
+    return {exchange:'SPECIAL',symbol:id,base:label,sub,price:Number.isFinite(value)?value:null,unit:id==='KIMCHI'?'%':'원',change:id==='USDTKRW'?(Number.isFinite(specialTicker?.change)?specialTicker.change:Number.isFinite(st.usdtChange)?st.usdtChange:null):id==='USDKRW'&&Number.isFinite(st.forexChange)?st.forexChange:null,volume:null,krwVolume:id==='USDTKRW'?specialTicker?.volume??null:null};});}
   async function loadSpecialTicker(){if(Date.now()-specialTickerAt<10000)return;specialTickerAt=Date.now();
    try{const c=new AbortController(),t=setTimeout(()=>c.abort(),4000);const r=await fetch('https://api.upbit.com/v1/ticker?markets=KRW-USDT',{cache:'no-store',credentials:'omit',signal:c.signal}).finally(()=>clearTimeout(t));if(!r.ok)return;const j=(await r.json())?.[0];
     specialTicker={price:Number(j?.trade_price),change:Number(j?.signed_change_rate)*100,volume:Number(j?.acc_trade_price_24h)};if(filtered.some(isSpecial))applyFilter(true);}catch{}}

@@ -141,5 +141,11 @@
   const result=m.id==='USDTKRW'?await upbitCandles(json,interval,endMs,signal,recent):m.id==='KIMCHI'?await kimchiCandles(json,interval,endMs,signal,recent,fx):await forexCandles(fx,interval,endMs,signal,recent);
   return result.bars.filter(b=>b.time*1000<=endMs+SECONDS[interval]*1000);
  }
- return {EXCHANGE,MARKETS,DAILY_INTERVALS,has,info,intervalFor,candles,group,bucket,rateOn,parseForex,directJson,forexYear,_forexCache:forexCache};
+ // 오늘(한국 날짜) 이전 마지막 영업일의 원·달러 기준 환율 — 하루 단위 출처일 때 전일 대비 등락률을 만들 때 씁니다.
+ async function previousForexClose(json=directJson){
+  const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10),now=Math.floor(Date.now()/1000);
+  const days=await forexRange(json,now-20*86400,now,undefined);const keys=[...days.keys()].filter(k=>k<today).sort();
+  return keys.length?days.get(keys.at(-1)):null;
+ }
+ return {previousForexClose,EXCHANGE,MARKETS,DAILY_INTERVALS,has,info,intervalFor,candles,group,bucket,rateOn,parseForex,directJson,forexYear,_forexCache:forexCache};
 });

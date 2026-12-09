@@ -53,3 +53,8 @@ test('starting a price-axis drag with the ruler selected does not capture input 
  for(const y of [80,290]){const e=event(1050,y);m.onDown(e);assert.equal(e.prevented,undefined);assert.equal(e.stopped,undefined);assert.equal(m.gesture,null);assert.equal(m.draft,null);assert.equal(captures.size,0);assert.equal(m.measurement,measurement);assert.equal(m.tool,'ruler');}
  assert.equal(m.store.state.items.length,0);assert.equal(m.store.past.length,0);
 });
+test('selected drawings glow with handles; locked ones show lock squares and a 잠김 badge; hover changes the cursor',()=>{
+ const fs=require('fs'),path=require('path');const src=fs.readFileSync(path.join(__dirname,'..','chart-drawings.js'),'utf8');
+ assert.match(src,/function selectionMarks\(/);assert.match(src,/잠김<\/text>/);assert.match(src,/drawing-\$\{selected\?'select':'hover'\}-glow-/);
+ assert.match(src,/if\(selected&&ownPane\)svg\+=selectionMarks\(item,geometry,\{locked:this\.store\.state\.locked\|\|item\.locked/);
+ assert.match(src,/hover\(event\)\{if\(event\.pointerType!=='mouse'/);});
