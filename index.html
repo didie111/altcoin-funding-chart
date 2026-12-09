@@ -913,7 +913,7 @@
     @media(max-width:850px){#fundingExchangeGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
     </style>
     <link rel="stylesheet" href="chart-drawings.css?v=20261208-movable-settings-10">
-    <link rel="stylesheet" href="chart-workspace.css?v=20261209-label-fill-27">
+    <link rel="stylesheet" href="chart-workspace.css?v=20261209-usd-28">
     <link rel="stylesheet" href="dashboard.css?v=20261027-news-reading-2">
     <link rel="stylesheet" href="backtest.css?v=20261112-support-grade-1">
     <link rel="stylesheet" href="funding-archive.css?v=20261031-history-resume-1">
@@ -956,6 +956,10 @@
                     <button id="btnRuler" class="btn-toggle" title="시작 가격과 끝 가격을 클릭해 변동률 측정">📏 줄자</button>
                     <button id="btnIndicators" class="btn-toggle" title="지표 추가 및 관리" aria-expanded="false">지표 ＋</button>
                 </div>
+            </div>
+            <div class="usd-rate-block">
+                <label>달러 시세 <small class="usd-rate-hint">실시간</small></label><br>
+                <div id="usdRate" aria-label="원·달러 환율과 업비트 USDT 원화 가격, 김치 프리미엄"></div>
             </div>
             <div id="status-msg">준비 완료</div>
         </div>
@@ -1277,6 +1281,8 @@
     <script src="theme.js?v=20261208-separator-12"></script>
     <script>ChartTheme.init(document);document.documentElement.style.background='';</script>
     <script src="market-shared.js?v=20261025-mtf-1"></script>
+    <script src="usd-rate.js?v=20261209-usd-28"></script>
+    <script>try{if(!/[?&]chart-embed=1/.test(location.search))UsdRate.mount(document.getElementById('usdRate'));}catch(e){console.warn('달러 시세를 시작하지 못했습니다',e);}</script>
     <script src="relay-config.js?v=20261013-relay-1"></script>
     <script src="market-api.js?v=20261026-context-data-ruler-1"></script>
     <script src="funding.js?v=20261029-chart-tools-1"></script>

@@ -1,0 +1,397 @@
+#chartGrid{display:flex;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;position:relative}
+.chart-cell{min-width:0;min-height:0;background:#111827;border:1px solid #303a4c;position:relative}
+.chart-cell-main{display:flex;flex-direction:column;flex:1 1 0;overflow:hidden}
+#chartGrid.four{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:2px;background:#303a4c}
+#chartGrid.four.cell-maximized{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0}
+#chartGrid.cell-maximized>.chart-cell:not(.maximized){display:none}
+#chartGrid.cell-maximized>.chart-cell.maximized{grid-column:1;grid-row:1}
+.chart-workspace-control[hidden]{display:none!important}
+#chartCellMaximize[aria-pressed=true],#chartWorkspaceFullscreen[aria-pressed=true]{color:#93c5fd;background:#234b83}
+.chart-frame{display:block;width:100%;height:100%;border:0}
+.chart-quad .chart-cell.selected{outline:2px solid #3b82f6;outline-offset:-2px}
+body.chart-layout-four #chart-container>:not(#chartWorkspace){display:none!important}
+#chartIdentityControls{max-width:none!important;flex-shrink:1;gap:5px!important}
+#chartSymbolLabel{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;background:transparent;color:#e2e8f0;max-width:155px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px;border-radius:4px;flex-shrink:1;cursor:pointer}
+#chartSymbolLabel::after{content:'⌄';color:#94a3b8;font-size:13px}
+#chartSymbolLabel:hover,#chartSymbolLabel:focus-visible{background:#303b50;outline:1px solid #60a5fa}
+.chart-market-exchange{font-size:9px;color:#93a8c5;font-weight:600;white-space:nowrap}
+#drawingHistoryControls #chartLayoutToggle{width:auto;white-space:nowrap;font-size:10px;padding:3px 5px}
+#drawingHistoryControls #chartCellDate{width:25px;font-size:19px}
+.chart-quad #drawingToolLabel,.chart-embedded #drawingToolLabel{display:none}
+.chart-quad #chartTopbar,.chart-embedded #chartTopbar{gap:3px;padding:0 4px}
+.chart-quad #drawingHistoryControls,.chart-embedded #drawingHistoryControls{gap:1px}
+.chart-quad #drawingHistoryControls button,.chart-embedded #drawingHistoryControls button{width:23px;height:28px;padding:3px}
+.chart-quad #chartTopbar #chartIdentityControls,.chart-embedded #chartTopbar #chartIdentityControls{max-width:none!important}
+.chart-quad #intervalSelect,.chart-embedded #intervalSelect{padding:4px 2px;font-size:10px;max-width:85px}
+.chart-quad #chartSymbolLabel,.chart-embedded #chartSymbolLabel{font-size:11px;max-width:130px}
+.chart-quad .chart-market-exchange{display:none}
+.chart-quad #chartSymbolLabel{min-width:80px;flex-shrink:0}
+.chart-quad #cycle-badge,.chart-embedded #cycle-badge{font-size:9px;max-width:45%;padding:2px 4px}
+#drawingHistoryControls{flex-shrink:0}
+.chart-embedded{height:100%;overflow:hidden}
+.chart-embedded body{height:100%;overflow:hidden}
+.chart-embedded body>header,.chart-embedded #signal-sidebar,.chart-embedded #chart-container>:not(#chartWorkspace){display:none!important}
+.chart-embedded #main-wrapper,.chart-embedded #chart-container,.chart-embedded #chartWorkspace{width:100%;height:100%;min-width:0;min-height:0;flex:1 1 0}
+
+/* The phone's normal page scrolls; only the workspace fullscreen stays pinned. */
+.chart-mobile-page{--chart-mobile-layout-height:var(--chart-mobile-viewport-height,100svh);overflow-x:clip;overflow-y:auto;overscroll-behavior-y:none;overflow-anchor:none;scroll-behavior:auto}
+.chart-mobile-page body{height:auto;min-height:100vh;min-height:var(--chart-mobile-layout-height);overflow:visible}
+.chart-mobile-page #main-wrapper{flex:1 0 auto;height:auto;overflow:visible}
+.chart-mobile-page #chart-container{height:auto}
+.chart-mobile-page #chartWorkspace{flex:1 0 auto}
+.chart-mobile-page #chartGrid{flex:0 0 clamp(440px,calc(var(--chart-mobile-layout-height) * .78),800px)}
+.chart-mobile-page #chartGrid.four:not(.cell-maximized){flex-basis:clamp(580px,calc(var(--chart-mobile-layout-height) * .92),940px)}
+.chart-mobile-page #chartWorkspace #backtestDock[data-open=true]{flex:0 0 clamp(320px,max(var(--backtest-height,280px),calc(var(--chart-mobile-layout-height) * .58)),640px)}
+.chart-mobile-page #chartWorkspace.backtest-maximized #backtestDock{flex-basis:clamp(480px,calc(var(--chart-mobile-layout-height) * .85),940px)}
+.chart-mobile-page #backtestResize{display:none}
+
+.chart-touch-device{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.chart-touch-device #unified-chart .tv-lightweight-charts{touch-action:none}
+.chart-touch-device #chartWorkspace button,.chart-touch-device body>header button{touch-action:manipulation}
+.chart-touch-device body>header input,.chart-touch-device body>header select{font-size:16px}
+.chart-touch-device .pane-scale-controls{opacity:1;pointer-events:auto}
+/* 2026-12-08: 분할 칸(휴대폰 일반·전체화면)에서도 지표 이름·버튼과 오른쪽 A/L 정렬 버튼을 보입니다. 좁은 칸에 맞게 작게. */
+.chart-touch-overview .pane-header{gap:3px;height:22px;font-size:10px}
+.chart-touch-overview .pane-header-left{gap:2px;padding:0 2px}
+.chart-touch-overview .panel-title{flex:0 0 auto;min-width:38px;max-width:72px;padding:2px 3px;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chart-touch-overview .pane-scale-controls button{width:19px!important;height:19px!important}
+/* 좁은 칸: 이름·보이기·설정·메뉴는 항상, 삭제와 위/아래/최대화는 이름을 두 번 탭했을 때 */
+@container (max-width:260px){.chart-touch-overview .pane-header:not(.pane-tools-open) [data-panel-action="remove"]{display:none!important}}
+.chart-touch-overview .panel-values{display:none!important}
+.chart-touch-overview .pane-tools{gap:1px}
+.chart-touch-overview .pane-tools button,.chart-touch-overview .pane-move-tools button{width:22px!important;height:22px;padding:2px}
+.chart-touch-overview .pane-move-tools{gap:2px;margin-left:2px}
+.chart-touch-overview .pane-scale-controls{gap:1px;padding:1px}
+.chart-touch-overview .pane-scale-controls button{width:19px;height:19px;font-size:10px;line-height:17px}
+.chart-touch-overview #chartLegendToggle{transform:scale(.85);transform-origin:left top}
+.chart-touch-overview #chartTopbar{gap:3px;padding-inline:4px}
+.chart-touch-overview #chartIdentityControls{flex:1 1 auto;min-width:0;gap:3px!important}
+.chart-touch-overview #chartSymbolLabel{display:block;min-width:0;max-width:none;padding-inline:1px;font-size:10px}
+.chart-touch-overview #chartSymbolLabel::after,.chart-touch-overview .chart-identity-separator,.chart-touch-overview .chart-market-exchange{display:none}
+.chart-touch-overview #intervalSelect{max-width:48px;padding-inline:1px;font-size:10px}
+.chart-touch-overview #drawingHistoryControls{gap:0}
+.chart-touch-overview #drawingHistoryControls button:not(#chartLayoutToggle):not(.chart-workspace-control):not(#drawingUndo):not(#drawingRedo):not(#cellIndicatorsBtn){display:none!important}
+.chart-touch-overview #drawingHistoryControls .chart-workspace-control{width:22px;padding-inline:2px}
+.chart-touch-overview #drawingHistoryControls #chartLayoutToggle{padding-inline:3px;font-size:9px}
+.chart-touch-overview #barCountdown{font-size:9px;line-height:12px}
+.chart-touch-overview #chartClock{font-size:9px}
+.chart-cell-status{position:absolute;left:8px;right:105px;bottom:28px;z-index:14;color:#fecaca;background:#7f1d1ddd;padding:5px 7px;font-size:10px;border-radius:4px;pointer-events:none;max-height:56px;overflow:hidden}
+.chart-cell-status[hidden]{display:none}
+.symbol-picker{width:min(650px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 40px);padding:0;border:1px solid #445067;border-radius:9px;background:#172033;color:#e2e8f0;margin:auto;box-shadow:0 16px 70px #0009;overflow:hidden}
+.symbol-picker::backdrop{background:#050b16a3}
+.symbol-picker-heading{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 9px}
+.symbol-picker-heading h2{font-size:16px;margin:0}
+.symbol-picker button{background:transparent;color:inherit;border-radius:4px}
+.symbol-picker button:hover{background:#2b3a52}
+.symbol-picker-close{font-size:22px;padding:1px 7px!important;line-height:1.3}
+.symbol-picker-controls{display:flex;gap:7px;padding:0 16px 10px}
+.symbol-picker-controls select{max-width:130px;background:#111827;border-color:#3c4d66;font-size:12px;padding:7px 6px}
+.symbol-picker-controls input{flex:1;min-width:0;width:100%!important;background:#111827;border-color:#3c4d66;text-transform:none!important;font-size:13px;padding:8px}
+.symbol-picker-tabs{display:flex;gap:5px;padding:0 16px 9px;border-bottom:1px solid #344158}
+.symbol-picker-tabs button{font-size:12px;padding:6px 9px}
+.symbol-picker-tabs button[aria-pressed=true]{background:#234b83;color:#93c5fd}
+.symbol-picker-tabs button:last-child{margin-left:auto;color:#94a3b8}
+.symbol-picker-columns{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;align-items:center;padding:5px 16px 5px 47px;gap:5px;color:#94a3b8;font-size:10px}
+.symbol-picker-columns button{font-size:10px;padding:4px 0;text-align:right}
+.symbol-picker-columns button:first-child{text-align:left}
+.symbol-picker-columns>span{text-align:right}
+.symbol-picker-viewport{height:min(420px,calc(100dvh - 265px));min-height:105px;overflow:auto;position:relative;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#465571 #111827;contain:strict}
+.symbol-picker-spacer{width:1px;pointer-events:none}
+.symbol-picker-rows{position:absolute;top:0;left:0;right:0}
+.symbol-picker-row{position:absolute;left:0;right:0;height:52px;display:flex;align-items:center;border-top:1px solid #263348;padding:0 12px}
+.symbol-picker-row:hover,.symbol-picker-row.keyboard-selected{background:#24364f}
+.symbol-picker-star{width:30px;flex-shrink:0;font-size:19px;padding:2px!important;color:#91a1b9!important}
+.symbol-picker-star[aria-pressed=true]{color:#facc15!important}
+.symbol-picker-select{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;align-items:center;gap:5px;width:100%;height:100%;min-width:0;padding:0 4px!important;font-size:12px;font-weight:500;text-align:right}
+.symbol-picker-select.current{box-shadow:inset 2px 0 #3b82f6}
+.symbol-picker-name{text-align:left;display:flex;flex-direction:column;min-width:0}
+.symbol-picker-name strong{overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.symbol-picker-name small{font-size:9px;color:#8da0bc}
+.symbol-picker-name .symbol-picker-market{font-size:10px;color:#b6c8e0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.symbol-picker-volume{font-size:10px;color:#94a3b8}
+.symbol-picker .positive{color:#34d399}.symbol-picker .negative{color:#fb7185}
+.symbol-picker-empty{position:absolute;left:12px;right:12px;top:20px;padding:12px;line-height:1.7;text-align:center;color:#94a3b8;font-size:12px}
+.symbol-picker-empty[hidden]{display:none}
+.symbol-picker-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid #344158;font-size:10px;color:#94a3b8;min-height:38px}
+.symbol-picker-footer>span{max-width:100%;line-height:1.6;overflow-wrap:anywhere}
+.symbol-picker-footer button{font-size:10px;white-space:nowrap;padding:5px;background:#2563eb;color:white}
+@media(max-width:1100px){.chart-quad .chart-market-exchange{display:none}}
+@media(max-width:550px){.chart-market-exchange{display:none}.symbol-picker{width:calc(100vw - 12px)}.symbol-picker-controls{padding:0 10px 8px}.symbol-picker-columns{padding-right:10px}.symbol-picker-row{padding:0 6px}.symbol-picker-select{font-size:10px}.symbol-picker-name strong{font-size:10px}.chart-quad #drawingToolbar{width:32px}.chart-quad #drawingHistoryControls button:not(#chartLayoutToggle):not(#chartCellDate):not(.chart-workspace-control):not(#drawingUndo):not(#drawingRedo){display:none}.chart-quad #chartSymbolLabel{font-size:10px;max-width:95px}.chart-quad #chartCellDate{display:none}}
+
+/* 2026-12-07 모바일: 지표 이름 두 번 탭 → 위/아래/최대화·A/L 버튼 고정 표시, 한 번 더 탭 → 숨김 */
+.chart-touch-device .pane-header.pane-hover:not(.pane-tools-open):not(.pane-maximized) .pane-move-tools{opacity:0;visibility:hidden}
+.pane-header.pane-tools-open .pane-move-tools{opacity:1;visibility:visible}
+.pane-header.pane-tools-open .panel-title{color:#e9d5ff;background:#4c1d95;border-radius:4px}
+/* A/L(자동 정렬·로그) 버튼은 터치 화면에서도 항상 보입니다(기존과 같음). */
+.chart-touch-device .pane-move-tools{gap:4px;margin-left:4px}
+.chart-touch-device .pane-move-tools button{width:30px;height:28px;background:#1e293bf2;border-color:#64748b}
+.chart-touch-device .panel-title{padding:3px 5px}
+
+/* 2026-12-07 모바일 상단 막대: 1줄 = 거래소·코인 / 타임프레임 / 정산 주기, 2줄 = 도구 버튼 */
+@media (max-width:700px){
+ .chart-touch-device:not(.chart-touch-overview) #chartTopbar{flex-wrap:wrap;height:auto;min-height:0;column-gap:6px;row-gap:3px;padding:5px 6px 3px;align-items:center}
+ .chart-touch-device:not(.chart-touch-overview) #chartTopbar #chartIdentityControls{flex:0 1 auto;min-width:0;height:32px;gap:6px!important}
+ .chart-touch-device:not(.chart-touch-overview) .chart-identity-separator{display:none}
+ .chart-touch-device:not(.chart-touch-overview) .chart-market-exchange{display:inline;font-size:10px;color:#93a8c5;font-weight:700;margin-right:-2px}
+ .chart-touch-device:not(.chart-touch-overview) #chartSymbolLabel{max-width:46vw;font-size:15px;font-weight:800;letter-spacing:.2px;color:#f8fafc;padding:4px 8px;background:#1e293b;border:1px solid #334155;border-radius:7px;height:32px}
+ .chart-touch-device:not(.chart-touch-overview) #intervalSelect{max-width:96px;field-sizing:content;height:32px;padding:0 6px;font-size:14px;font-weight:800;color:#f8fafc;background:#1e293b;border:1px solid #334155;border-radius:7px}
+ .chart-touch-device:not(.chart-touch-overview) #cycle-badge{flex:0 0 auto;max-width:none;height:28px;display:inline-flex;align-items:center;padding:0 9px;border-radius:7px;font-size:0;line-height:1;border:1px solid #ffffff55;cursor:pointer}
+ .chart-touch-device:not(.chart-touch-overview) #cycle-badge.fast{border:2px solid #fff}
+ .chart-touch-device:not(.chart-touch-overview) #cycle-badge::after{content:attr(data-short);font-size:13px;font-weight:800;color:#111827;white-space:nowrap}
+ .chart-touch-device:not(.chart-touch-overview) #cycle-badge.expanded{position:absolute;left:6px;right:6px;top:41px;z-index:40;height:auto;padding:8px 10px;font-size:12px;line-height:1.45;white-space:normal;box-shadow:0 6px 16px #000a}
+ .chart-touch-device:not(.chart-touch-overview) #cycle-badge.expanded::after{content:none}
+ .chart-touch-device:not(.chart-touch-overview) #drawingHistoryControls{flex:1 0 100%;display:flex;justify-content:space-between;gap:2px;border-top:1px solid #263244;padding-top:3px}
+ .chart-touch-device:not(.chart-touch-overview) #drawingHistoryControls button{height:30px}
+}
+
+/* 2026-12-07 긴 코인 이름: 이름만 말줄임(…)으로 줄고, 타임프레임·정산 배지·도구 버튼은 밀리거나 겹치지 않음 */
+#chartIdentityControls{min-width:0}
+#chartSymbolLabel{display:block;position:relative;flex:0 1 auto;min-width:46px;padding-right:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:20px}
+#chartSymbolLabel::after{position:absolute;right:4px;top:50%;transform:translateY(-50%);line-height:1}
+#intervalSelect{flex-shrink:0;field-sizing:content}
+.chart-market-exchange{flex-shrink:0}
+#cycle-badge{flex:0 3 auto;min-width:0}
+body:not(.chart-layout-four) #chartSymbolLabel{max-width:230px}
+.chart-quad #chartSymbolLabel{min-width:46px;flex-shrink:1}
+@media (max-width:700px){
+ .chart-touch-device:not(.chart-touch-overview) #chartSymbolLabel{padding-right:24px;line-height:22px;flex:0 1 auto;min-width:60px}
+ .chart-touch-device:not(.chart-touch-overview) #chartSymbolLabel::after{right:8px}
+}
+
+/* 2026-12-07 화면 분할 1~10: PC 배치 */
+#chartGrid.four[data-count="2"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(1,minmax(0,1fr))}
+#chartGrid.four[data-count="3"]:not(.cell-maximized){grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(1,minmax(0,1fr))}
+#chartGrid.four[data-count="4"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+#chartGrid.four[data-count="5"]:not(.cell-maximized){grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+#chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell:nth-child(1 of .chart-cell){grid-column:span 2}
+#chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell:nth-child(2 of .chart-cell){grid-column:span 2}
+#chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell:nth-child(3 of .chart-cell){grid-column:span 2}
+#chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell:nth-child(4 of .chart-cell){grid-column:span 3}
+#chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell:nth-child(5 of .chart-cell){grid-column:span 3}
+#chartGrid.four[data-count="6"]:not(.cell-maximized){grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+#chartGrid.four[data-count="7"]:not(.cell-maximized){grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+#chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-child(1 of .chart-cell){grid-column:span 3}
+#chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-child(2 of .chart-cell){grid-column:span 3}
+#chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-child(3 of .chart-cell){grid-column:span 3}
+#chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-child(4 of .chart-cell){grid-column:span 3}
+#chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-child(5 of .chart-cell){grid-column:span 4}
+#chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-child(6 of .chart-cell){grid-column:span 4}
+#chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-child(7 of .chart-cell){grid-column:span 4}
+#chartGrid.four[data-count="8"]:not(.cell-maximized){grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+#chartGrid.four[data-count="9"]:not(.cell-maximized){grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+#chartGrid.four[data-count="10"]:not(.cell-maximized){grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+/* 휴대폰 세로 화면(폭 700px 이하, 일반 화면·전체화면 모두): 2·3분할은 세로 한 줄, 4분할 이상은 두 줄(홀수면 마지막 칸이 가로 전체) */
+@media (max-width:700px){
+ .chart-touch-device #chartGrid.four[data-count="2"]:not(.cell-maximized){grid-template-columns:repeat(1,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="2"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+ .chart-touch-device #chartGrid.four[data-count="3"]:not(.cell-maximized){grid-template-columns:repeat(1,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="3"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+ .chart-touch-device #chartGrid.four[data-count="4"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="4"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+ .chart-touch-device #chartGrid.four[data-count="5"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+ .chart-touch-device #chartGrid.four[data-count="5"]:not(.cell-maximized)>.chart-cell:nth-last-child(1 of .chart-cell){grid-column:span 2!important}
+ .chart-touch-device #chartGrid.four[data-count="6"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="6"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+ .chart-touch-device #chartGrid.four[data-count="7"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+ .chart-touch-device #chartGrid.four[data-count="7"]:not(.cell-maximized)>.chart-cell:nth-last-child(1 of .chart-cell){grid-column:span 2!important}
+ .chart-touch-device #chartGrid.four[data-count="8"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="8"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+ .chart-touch-device #chartGrid.four[data-count="9"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="9"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+ .chart-touch-device #chartGrid.four[data-count="9"]:not(.cell-maximized)>.chart-cell:nth-last-child(1 of .chart-cell){grid-column:span 2!important}
+ .chart-touch-device #chartGrid.four[data-count="10"]:not(.cell-maximized){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr))}
+ .chart-touch-device #chartGrid.four[data-count="10"]:not(.cell-maximized)>.chart-cell{grid-column:auto!important}
+}
+/* 휴대폰 일반 화면은 칸마다 약 300px 높이로 아래로 길어지고(페이지 스크롤), 전체화면은 화면 안에 모두 맞춥니다 */
+.chart-mobile-page #chartGrid.four[data-count="2"]:not(.cell-maximized){flex-basis:calc(2 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+.chart-mobile-page #chartGrid.four[data-count="3"]:not(.cell-maximized){flex-basis:calc(3 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+.chart-mobile-page #chartGrid.four[data-count="4"]:not(.cell-maximized){flex-basis:calc(2 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+.chart-mobile-page #chartGrid.four[data-count="5"]:not(.cell-maximized){flex-basis:calc(3 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+.chart-mobile-page #chartGrid.four[data-count="6"]:not(.cell-maximized){flex-basis:calc(3 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+.chart-mobile-page #chartGrid.four[data-count="7"]:not(.cell-maximized){flex-basis:calc(4 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+.chart-mobile-page #chartGrid.four[data-count="8"]:not(.cell-maximized){flex-basis:calc(4 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+.chart-mobile-page #chartGrid.four[data-count="9"]:not(.cell-maximized){flex-basis:calc(5 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+.chart-mobile-page #chartGrid.four[data-count="10"]:not(.cell-maximized){flex-basis:calc(5 * clamp(300px,calc(var(--chart-mobile-layout-height) * .46),470px))}
+/* 분할 선택 메뉴 */
+#chartTopbar{position:relative}
+.chart-layout-menu{position:fixed;right:6px;top:60px;z-index:1000;display:grid;grid-template-columns:repeat(5,64px);gap:6px;padding:10px;background:#0f172a;border:1px solid #334155;border-radius:10px;box-shadow:0 10px 28px #000c}
+.chart-layout-menu button{display:flex;flex-direction:column;align-items:center;gap:5px;width:64px;height:auto!important;padding:7px 4px!important;border:1px solid #334155;border-radius:7px;background:#1e293b;color:#cbd5e1;font-size:11px;font-weight:700;cursor:pointer}
+.chart-layout-menu button:hover,.chart-layout-menu button:focus-visible{background:#263449;border-color:#60a5fa;color:#fff}
+.chart-layout-menu button[aria-checked=true]{background:#1d4ed8;border-color:#93c5fd;color:#fff}
+.chart-layout-icon{display:grid;width:40px;height:26px;gap:2px}
+.chart-layout-icon i{display:block;background:#94a3b8;border-radius:1.5px}
+.chart-layout-menu button[aria-checked=true] .chart-layout-icon i{background:#e0f2fe}
+.chart-layout-icon[data-count="1"]{grid-template-columns:repeat(1,1fr);grid-template-rows:repeat(1,1fr)}
+.chart-layout-icon[data-count="2"]{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(1,1fr)}
+.chart-layout-icon[data-count="3"]{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(1,1fr)}
+.chart-layout-icon[data-count="4"]{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr)}
+.chart-layout-icon[data-count="5"]{grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(2,1fr)}
+.chart-layout-icon[data-count="5"] i:nth-child(1){grid-column:span 2}
+.chart-layout-icon[data-count="5"] i:nth-child(2){grid-column:span 2}
+.chart-layout-icon[data-count="5"] i:nth-child(3){grid-column:span 2}
+.chart-layout-icon[data-count="5"] i:nth-child(4){grid-column:span 3}
+.chart-layout-icon[data-count="5"] i:nth-child(5){grid-column:span 3}
+.chart-layout-icon[data-count="6"]{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr)}
+.chart-layout-icon[data-count="7"]{grid-template-columns:repeat(12,1fr);grid-template-rows:repeat(2,1fr)}
+.chart-layout-icon[data-count="7"] i:nth-child(1){grid-column:span 3}
+.chart-layout-icon[data-count="7"] i:nth-child(2){grid-column:span 3}
+.chart-layout-icon[data-count="7"] i:nth-child(3){grid-column:span 3}
+.chart-layout-icon[data-count="7"] i:nth-child(4){grid-column:span 3}
+.chart-layout-icon[data-count="7"] i:nth-child(5){grid-column:span 4}
+.chart-layout-icon[data-count="7"] i:nth-child(6){grid-column:span 4}
+.chart-layout-icon[data-count="7"] i:nth-child(7){grid-column:span 4}
+.chart-layout-icon[data-count="8"]{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr)}
+.chart-layout-icon[data-count="9"]{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
+.chart-layout-icon[data-count="10"]{grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(2,1fr)}
+@media (max-width:700px){.chart-layout-menu{position:fixed;left:8px;right:8px;top:auto;bottom:12px;grid-template-columns:repeat(5,1fr);padding:12px}.chart-layout-menu button{width:auto}}
+/* 좁은 분할 칸: 칸 너비 기준으로 정산 배지·보조 버튼을 숨겨 코인 이름과 타임프레임이 겹치지 않게 함 */
+#chartWorkspace,.chart-cell-main{container-type:inline-size}
+#cycle-badge{min-width:34px}
+/* 정산 주기 배지(주황 ⚡4h 등)는 아주 중요하므로 어느 칸에서도 숨기지 않습니다. 좁은 칸은 "⚡4h"로 짧게. */
+@container (max-width:420px){:is(.chart-embedded,.chart-quad) #cycle-badge:not(.expanded){flex:0 0 auto;max-width:none;min-width:0;font-size:0!important;padding:2px 6px!important;border-radius:5px;line-height:1}:is(.chart-embedded,.chart-quad) #cycle-badge:not(.expanded)::after{content:attr(data-tiny);font-size:11px;font-weight:800;color:#111827;white-space:nowrap}}
+@container (max-width:330px){:is(.chart-embedded,.chart-quad) #drawingHistoryControls #drawingObjectsToggle{display:none!important}:is(.chart-embedded,.chart-quad) #chartIdentityControls{gap:2px!important}}
+@container (max-width:240px){:is(.chart-embedded,.chart-quad) #drawingHistoryControls #chartCellDate{display:none!important}:is(.chart-embedded,.chart-quad) #chartSymbolLabel{min-width:36px!important}}
+/* 24시간 변동률 배지 */
+#chartChange{flex:0 0 auto;display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:5px;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.1px;white-space:nowrap;cursor:default}
+#chartChange[hidden]{display:none}
+#chartChange[data-dir=up]{color:#4ade80;background:#14532d99;border:1px solid #22c55e66}
+#chartChange[data-dir=down]{color:#f87171;background:#7f1d1d99;border:1px solid #ef444466}
+#chartChange[data-dir=flat]{color:#cbd5e1;background:#33415599;border:1px solid #64748b66}
+#chartChange[data-big=true][data-dir=up]{color:#052e16;background:#22c55e;border-color:#86efac}
+#chartChange[data-big=true][data-dir=down]{color:#fff;background:#dc2626;border-color:#fca5a5}
+.chart-quad #chartChange,.chart-embedded #chartChange{font-size:10px;height:19px;padding:0 5px}
+@container (max-width:240px){:is(.chart-embedded,.chart-quad) #chartChange{display:none!important}}
+@media (max-width:700px){.chart-touch-device:not(.chart-touch-overview) #chartChange{height:30px;font-size:14px;padding:0 8px;border-radius:7px}}
+.chart-touch-overview #chartChange{font-size:10px;height:18px;padding:0 4px}
+/* 휴대폰 1줄: 변동률 배지가 있을 때 정산 배지는 "⚡4h"로 줄여 한 줄에 맞춤 */
+@media (max-width:700px){
+ .chart-touch-device:not(.chart-touch-overview) #chartIdentityControls:has(#chartChange:not([hidden]))~#cycle-badge:not(.expanded)::after{content:attr(data-tiny)}
+ .chart-touch-device:not(.chart-touch-overview) #chartChange{font-size:13px;padding:0 6px}
+ .chart-touch-device:not(.chart-touch-overview) #cycle-badge{padding:0 7px}
+ .chart-touch-device:not(.chart-touch-overview) #intervalSelect{font-size:13px;padding:0 4px}
+ .chart-touch-device:not(.chart-touch-overview) #chartSymbolLabel{font-size:14px}
+}
+/* 휴대폰 분할 칸: 좁은 칸(260px 미만)은 왼쪽 그리기 도구 막대를 숨겨 차트를 넓게 씁니다.
+   그리기는 떠 있는 즐겨찾기 막대로 하거나, 칸의 ⤢(최대화)를 누르면 전체 도구가 다시 보입니다. */
+@container (max-width:260px){.chart-touch-overview #drawingToolbar{display:none!important}}
+/* 분할 버튼: 좁은 칸에서는 "⊞3▾"처럼 짧게 */
+.chart-touch-overview #chartLayoutToggle{font-size:0!important;padding:3px 6px!important;width:auto!important}
+.chart-touch-overview #chartLayoutToggle::before{content:attr(data-short);font-size:11px;font-weight:800;color:#cbd5e1}
+/* 2026-12-08 실행 취소(↶)/다시 실행(↷): 1화면·분할·전체화면·휴대폰·PC 모두 표시 */
+.chart-touch-overview #drawingHistoryControls :is(#drawingUndo,#drawingRedo){width:24px;padding-inline:3px}
+#drawingHistoryControls :is(#drawingUndo,#drawingRedo):disabled{opacity:.35}
+/* 좁은 분할 칸(330px 미만): 상단 막대에 자리가 없으므로 칸 왼쪽 아래(날짜 눈금 줄)에 작은 버튼 두 개로 띄웁니다. (상단 막대를 static으로 두어 칸 기준 위치) */
+@container (max-width:330px){
+ :is(.chart-embedded,.chart-quad) #drawingHistoryControls :is(#drawingUndo,#drawingRedo){display:flex!important;position:absolute;top:auto;bottom:2px;z-index:13;width:26px!important;height:24px!important;padding:3px!important;border:1px solid #475569!important;border-radius:6px;background:#0f172af0!important;color:#e2e8f0;box-shadow:0 1px 6px #000a}
+ :is(.chart-embedded,.chart-quad) #chartTopbar{position:static}
+ :is(.chart-embedded,.chart-quad) #drawingHistoryControls #drawingUndo{left:4px}
+ :is(.chart-embedded,.chart-quad) #drawingHistoryControls #drawingRedo{left:33px}
+ :is(.chart-embedded,.chart-quad) #drawingHistoryControls :is(#drawingUndo,#drawingRedo):disabled{opacity:1;color:#64748b}
+}
+/* 좁은 칸(420px 미만)의 분할 버튼은 PC에서도 "⊞6▾"처럼 짧게 */
+@container (max-width:420px){.chart-quad #chartLayoutToggle{font-size:0!important;padding:3px 6px!important;width:auto!important}.chart-quad #chartLayoutToggle::before{content:attr(data-short);font-size:11px;font-weight:800;color:#cbd5e1}}
+@container (max-width:420px){:is(.chart-embedded,.chart-quad) #drawingHistoryControls #drawingObjectsToggle,:is(.chart-embedded,.chart-quad) .chart-identity-separator{display:none!important}:is(.chart-embedded,.chart-quad) #chartIdentityControls{gap:3px!important}}
+.chart-touch-overview #cycle-badge:not(.expanded){flex:0 0 auto;max-width:none;min-width:0;font-size:0!important;padding:2px 6px!important;border-radius:5px;line-height:1}
+.chart-touch-overview #cycle-badge:not(.expanded)::after{content:attr(data-tiny);font-size:11px;font-weight:800;color:#111827;white-space:nowrap}
+/* 좁은 칸 공간 확보: 코인 이름 최소 폭을 조금 줄임 */
+@container (max-width:260px){:is(.chart-embedded,.chart-quad) #chartSymbolLabel{min-width:34px!important}:is(.chart-embedded,.chart-quad) #intervalSelect{padding-inline:1px!important}}
+/* 좁은 1번(기준) 칸(260px 미만): 정산 배지를 꼭 보이도록 분할 버튼을 "⊞▾"로, 작업 영역 전체화면 버튼은 다른 칸의 같은 버튼을 쓰도록 숨김 */
+@container (max-width:260px){
+ .chart-quad #chartLayoutToggle::before{content:attr(data-mini)!important}
+ .chart-quad #drawingHistoryControls #chartWorkspaceFullscreen{display:none!important}
+ :is(.chart-embedded,.chart-quad) #cycle-badge:not(.expanded){padding:2px 4px!important}
+}
+/* PC 분할 칸(560px 미만): 정산 배지는 "⚡ 정산 4h"로, 분할 버튼은 "⊞4▾"로 줄여 변동률·주기와 겹치지 않게 함(420px 미만은 "⚡4h") */
+@container (max-width:560px){
+ :is(.chart-embedded,.chart-quad) #cycle-badge:not(.expanded){flex:0 0 auto;max-width:none;min-width:0;font-size:0!important;padding:2px 6px!important;border-radius:5px;line-height:1}
+ :is(.chart-embedded,.chart-quad) #cycle-badge:not(.expanded)::after{content:attr(data-short);font-size:11px;font-weight:800;color:#111827;white-space:nowrap}
+ .chart-quad #chartLayoutToggle{font-size:0!important;padding:3px 6px!important;width:auto!important}
+ .chart-quad #chartLayoutToggle::before{content:attr(data-short);font-size:11px;font-weight:800;color:#cbd5e1}
+}
+@container (max-width:420px){:is(.chart-embedded,.chart-quad) #cycle-badge:not(.expanded)::after{content:attr(data-tiny)}}
+@container (max-width:260px){.chart-quad #chartLayoutToggle::before{content:attr(data-mini)!important}}
+/* 1번(기준) 칸이 좁을 때: 날짜 이동은 차트 아래 "날짜로 이동" 버튼으로 하고 상단 버튼은 숨김(440px 미만), 330px 미만은 분할 버튼 "⊞▾" */
+@container (max-width:440px){.chart-quad #drawingHistoryControls #chartCellDate{display:none!important}}
+@container (max-width:330px){.chart-quad #chartLayoutToggle::before{content:attr(data-mini)!important}.chart-quad #chartChange{padding:0 4px;font-size:10px}}
+@container (max-width:330px){:is(.chart-embedded,.chart-quad) #chartSymbolLabel{min-width:30px!important;padding-right:14px}:is(.chart-embedded,.chart-quad) #chartChange{padding:0 4px;font-size:10px}:is(.chart-embedded,.chart-quad) #chartTopbar{gap:3px!important}}
+/* 아주 좁은 칸(280px 미만)은 정산 배지를 우선 보이고 24시간 변동률은 숨김(칸 최대화 시 다시 보임) */
+@container (max-width:280px){:is(.chart-embedded,.chart-quad) #chartChange{display:none!important}}
+/* 좁은 칸(260px 미만): 코인 이름은 USDT를 빼고 표시(AKEUSDT → AKE)해 정산 배지와 함께 보이게 함 */
+@container (max-width:260px){:is(.chart-embedded,.chart-quad) #chartSymbolLabel[data-base]{font-size:0!important;min-width:0!important;flex:0 1 auto;padding-right:2px!important}:is(.chart-embedded,.chart-quad) #chartSymbolLabel[data-base]::before{content:attr(data-base);font-size:11px;font-weight:800;color:#f1f5f9}}
+/* 좁은 칸의 타임프레임 글자가 잘리지 않게 최대 폭 제한을 풂 */
+.chart-touch-overview #intervalSelect{max-width:none!important}
+/* 2026-12-08 ☀ 밝은 모드 / 🌙 어두운 모드 버튼: "보기 설정" 줄 끝의 두 칸짜리 스위치 */
+.theme-toggle{display:inline-flex;align-items:center;gap:2px;padding:2px;margin-left:4px;border:1px solid #475569;border-radius:999px;background:#0f172a;flex:0 0 auto}
+.theme-toggle button{display:inline-flex;align-items:center;justify-content:center;width:34px;height:28px;padding:0;border:0;border-radius:999px;background:transparent;color:#94a3b8;cursor:pointer;transition:background .15s,color .15s}
+.theme-toggle button:hover{color:#e2e8f0;background:#1e293b}
+.theme-toggle button[data-theme=light].active{background:#f59e0b;color:#1f2937;box-shadow:0 0 0 1px #fbbf24,0 2px 8px #f59e0b66}
+.theme-toggle button[data-theme=dark].active{background:#4f46e5;color:#fff;box-shadow:0 0 0 1px #818cf8,0 2px 8px #4f46e566}
+.theme-toggle button:focus-visible{outline:2px solid #60a5fa;outline-offset:1px}
+/* 2026-12-08 지표 사이 가로 구분선: 잡고 있는 동안 파란 선 + "⇕ 높이 조절" 표시(PC·휴대폰) */
+#unified-chart td[colspan="3"].pane-separator-active{background:#3b82f6!important;box-shadow:0 0 0 1px #3b82f6,0 0 10px #3b82f6aa}
+#unified-chart td[colspan="3"].pane-separator-active>div:last-child{background:rgba(59,130,246,.22)!important}
+#unified-chart td[colspan="3"].pane-separator-active::after{content:"⇕ 높이 조절";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:51;padding:2px 9px;border-radius:999px;background:#2563eb;color:#fff;font-size:11px;font-weight:800;line-height:16px;white-space:nowrap;pointer-events:none;box-shadow:0 2px 8px #0008}
+#unified-chart.pane-resizing{cursor:row-resize}
+/* 휴대폰: 손가락으로 잡기 쉽게 잡는 띠를 9px → 15px(지표 이름·A/L 버튼과 겹치지 않을 만큼) */
+.chart-touch-device #unified-chart td[colspan="3"]>div:last-child{top:-8px!important;height:15px!important}
+
+/* 휴대폰: 맨 아래 패널 이동 버튼(-, +, <, >, R)을 손가락으로 누르기 쉽게 키움 (분할 칸에서는 조금 작게) */
+.chart-touch-device #chartNavigation{gap:4px!important;padding:3px!important}
+.chart-touch-device #chartNavigation button{width:32px!important;height:30px!important;font-size:18px!important;line-height:28px!important;touch-action:manipulation}
+.chart-touch-device #chartNavigation{z-index:10!important}
+.chart-touch-overview #chartNavigation{gap:1px!important;padding:1px!important}
+.chart-touch-overview #chartNavigation button{width:22px!important;height:26px!important;font-size:15px!important;line-height:24px!important}
+/* 실행 취소(↶)/다시 실행(↷): 누를 수 있으면 화살표를 굵고 밝게, 누를 수 없으면 가늘고 흐리게 — 한눈에 구분 */
+#drawingHistoryControls :is(#drawingUndo,#drawingRedo):not(:disabled) svg{stroke-width:2.7px!important}
+#drawingHistoryControls :is(#drawingUndo,#drawingRedo):not(:disabled){color:#f8fafc!important;opacity:1!important}
+#drawingHistoryControls :is(#drawingUndo,#drawingRedo):disabled svg{stroke-width:1.2px!important}
+#drawingHistoryControls :is(#drawingUndo,#drawingRedo):disabled{opacity:.4!important}
+html[data-theme="light"] #drawingHistoryControls :is(#drawingUndo,#drawingRedo):not(:disabled){color:#0f172a!important}
+/* 좁은 분할 칸에 떠 있는 작은 ↶/↷ 버튼은 상자째 흐려지지 않게(위치가 늘 보이도록) 화살표만 가늘고 회색으로 */
+@container (max-width:330px){:is(.chart-embedded,.chart-quad) #drawingHistoryControls :is(#drawingUndo,#drawingRedo):disabled{opacity:1!important;color:#64748b!important}}
+/* PC 좁은 분할 칸: 왼쪽 그리기 도구 막대(40px)의 ☆ 버튼이 ↶ 버튼을 가리던 문제 — 도구 막대 오른쪽으로 비켜 둠 (휴대폰 칸은 도구 막대가 없어 그대로) */
+@container (max-width:330px){
+ html.chart-embedded:not(.chart-touch-overview) #drawingHistoryControls #drawingUndo,html:not(.chart-touch-overview) .chart-quad #drawingHistoryControls #drawingUndo{left:44px}
+ html.chart-embedded:not(.chart-touch-overview) #drawingHistoryControls #drawingRedo,html:not(.chart-touch-overview) .chart-quad #drawingHistoryControls #drawingRedo{left:73px}
+}
+
+/* 볼린저 밴드 줄: 가격 패널 이름 바로 아래(트레이딩뷰처럼 겹쳐 그린 지표 줄) */
+.chart-has-symbol .bb-legend{margin-top:28px}
+.bb-legend .panel-values{color:#93c5fd}
+.bb-legend .panel-title{max-width:140px}
+.indicator-add-menu .indicator-add-target{display:block;margin:2px 0 6px;padding:4px 6px;border-radius:5px;background:#1e3a8a55;color:#bfdbfe;font-size:11px;line-height:1.35}
+.bb-settings-note{margin:6px 0 0;color:#94a3b8;font-size:12px}
+html[data-theme="light"] .bb-legend .panel-values{color:#1d4ed8}
+html[data-theme="light"] .indicator-add-menu .indicator-add-target{background:#dbeafe;color:#1e3a8a}
+/* 좁은 분할 칸: 볼린저 밴드 줄은 버튼이 3개뿐이라 삭제 버튼도 늘 보이게 (이름은 짧게) */
+@container (max-width:260px){.chart-touch-overview .pane-header.bb-legend [data-panel-action="remove"]{display:flex!important}.chart-touch-overview .bb-legend .panel-title{max-width:64px}}
+
+/* 전체화면: 각 차트 칸 위쪽 막대의 "지표＋" 버튼(전체화면이 아닐 때는 위쪽 보기 설정의 "지표 ＋"를 씀) */
+#drawingHistoryControls #cellIndicatorsBtn{display:none}
+html.chart-workspace-fullscreen #drawingHistoryControls #cellIndicatorsBtn{display:inline-flex!important;align-items:center;justify-content:center;width:auto!important;min-width:0;height:24px;padding:0 7px!important;margin-right:2px;border:1px solid #3b82f6;border-radius:6px;background:#1d4ed833;color:#bfdbfe;font-size:11px;font-weight:700;white-space:nowrap;flex:0 0 auto}
+html.chart-workspace-fullscreen.chart-touch-overview #drawingHistoryControls #cellIndicatorsBtn{height:22px;padding:0 4px!important;font-size:0}
+html.chart-workspace-fullscreen.chart-touch-overview #drawingHistoryControls #cellIndicatorsBtn::before{content:'fx';font-size:11px;font-style:italic;font-weight:800}
+@container (max-width:330px){html.chart-workspace-fullscreen #drawingHistoryControls #cellIndicatorsBtn{font-size:0;padding:0 5px!important}html.chart-workspace-fullscreen #drawingHistoryControls #cellIndicatorsBtn::before{content:'fx';font-size:11px;font-style:italic;font-weight:800}}
+html[data-theme="light"].chart-workspace-fullscreen #drawingHistoryControls #cellIndicatorsBtn{background:#dbeafe;color:#1e3a8a;border-color:#3b82f6}
+/* 지표 메뉴: 화면 밖으로 넘치면 메뉴 안에서 스크롤, 글자는 줄바꿈 없이 한 줄 */
+.indicator-add-menu{overflow-y:auto;max-width:calc(100vw - 16px);z-index:120!important}
+.indicator-add-menu button{white-space:nowrap}
+/* 아주 낮은 가격 패널: A·L 버튼을 가격축 바로 왼쪽에 둘 때 패널 이름 버튼보다 위에 보이게(실시간 가격표와는 겹치지 않음) */
+.pane-scale-controls.beside-axis{z-index:14}
+/* 휴대폰 분할 칸 위쪽 막대: 1번(기준) 칸은 버튼(지표·분할)이 더 있어 코인 이름이 1글자만 남던 문제 — 이름 최소 폭을 지키고 타임프레임 칸이 먼저 줄어듦 */
+html.chart-touch-overview #chartTopbar #chartIdentityControls{min-width:0;overflow:hidden}
+html.chart-touch-overview #chartTopbar #chartSymbolLabel{min-width:34px!important;flex:0 1 auto!important}
+html.chart-touch-overview #chartTopbar #intervalSelect{min-width:36px!important;flex:0 1 auto!important;max-width:68px}
+/* 휴대폰 분할 1번 칸이 아주 좁을 때: 지표·분할 버튼 자리 때문에 타임프레임이 잘리지 않게 펀딩 주기 배지를 짧게(⚡ 생략, 빠른 주기는 주황 색으로 그대로 구분) */
+@container (max-width:200px){html.chart-touch-overview:not(.chart-embedded) #chartTopbar #cycle-badge:not(.expanded){padding:2px 4px!important}html.chart-touch-overview:not(.chart-embedded) #chartTopbar #cycle-badge:not(.expanded)::after{content:attr(data-mini)}}
+.pane-header.scale-beside{overflow:hidden}
+.pane-header .pane-tools > button.scale-room-hidden{visibility:hidden}
+/* 휴대폰 분할 1번 칸이 아주 좁을 때: 오른쪽 버튼(지표·분할·창 크게) 사이 간격과 안쪽 여백을 줄여 타임프레임(예: 4시간)이 다 보이게 */
+@container (max-width:200px){
+ html.chart-touch-overview:not(.chart-embedded) #drawingHistoryControls{gap:1px!important}
+ html.chart-touch-overview.chart-workspace-fullscreen:not(.chart-embedded) #drawingHistoryControls #cellIndicatorsBtn{padding:0 3px!important;margin-right:0}
+ html.chart-touch-overview:not(.chart-embedded) #drawingHistoryControls #chartLayoutToggle{padding-inline:2px!important;min-width:0}
+ html.chart-touch-overview:not(.chart-embedded) #chartTopbar #chartSymbolLabel{min-width:32px!important}
+}

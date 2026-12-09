@@ -395,3 +395,29 @@ html.chart-touch-overview #chartTopbar #intervalSelect{min-width:36px!important;
  html.chart-touch-overview:not(.chart-embedded) #drawingHistoryControls #chartLayoutToggle{padding-inline:2px!important;min-width:0}
  html.chart-touch-overview:not(.chart-embedded) #chartTopbar #chartSymbolLabel{min-width:32px!important}
 }
+/* ===== 위쪽 설정 패널: 달러 시세(원·달러 환율 · 업비트 USDT · 김치 프리미엄) ===== */
+.usd-rate-block{min-width:0}
+.usd-rate-hint{font-size:10px;font-weight:700;color:#22c55e;margin-left:3px}
+.usd-rate{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #334155;border-radius:8px;background:#0f172a;color:#e2e8f0;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums;cursor:default;max-width:100%;overflow:hidden}
+.usd-rate-item{display:inline-flex;align-items:baseline;gap:3px}
+.usd-rate-name{font-size:11px;font-weight:700;color:#94a3b8}
+.usd-rate b{font-size:14px;font-weight:800;color:#f8fafc;border-radius:4px;padding:0 2px;transition:background-color .6s,color .6s}
+.usd-rate b.up{background:#16a34a55;color:#4ade80}
+.usd-rate b.down{background:#dc262655;color:#f87171}
+.usd-rate-unit{font-size:11px;color:#94a3b8}
+.usd-rate-daily{font-size:9px;font-weight:700;color:#fbbf24;border:1px solid #fbbf2466;border-radius:4px;padding:0 3px;margin-left:2px}
+.usd-rate-sep{color:#475569}
+.usd-rate-premium{font-size:12px;font-weight:800;color:#94a3b8}
+.usd-rate-premium.pos{color:#fbbf24}
+.usd-rate-premium.neg{color:#60a5fa}
+.usd-rate.usd-rate-stale{opacity:.7}
+html[data-theme="light"] .usd-rate{background:#f8fafc;border-color:#cbd5e1;color:#0f172a}
+html[data-theme="light"] .usd-rate b{color:#0f172a}
+html[data-theme="light"] .usd-rate b.up{background:#dcfce7;color:#15803d}
+html[data-theme="light"] .usd-rate b.down{background:#fee2e2;color:#b91c1c}
+html[data-theme="light"] .usd-rate-name,html[data-theme="light"] .usd-rate-unit{color:#475569}
+html[data-theme="light"] .usd-rate-premium.pos{color:#b45309}
+html[data-theme="light"] .usd-rate-premium.neg{color:#1d4ed8}
+html[data-theme="light"] .usd-rate-hint{color:#15803d}
+@media(max-width:700px){.usd-rate{height:30px;padding:0 8px;gap:4px;font-size:12px}.usd-rate b{font-size:13px}.usd-rate-name,.usd-rate-unit{font-size:10px}.usd-rate-premium{font-size:11px}}
+@media(max-width:380px){.usd-rate-unit{display:none}}
