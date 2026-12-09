@@ -62,3 +62,6 @@ test('favorites toolbar floats on the top layer so it can be moved anywhere on s
  const fs=require('fs'),path=require('path');const src=fs.readFileSync(path.join(__dirname,'..','chart-drawings.js'),'utf8'),css=fs.readFileSync(path.join(__dirname,'..','chart-drawings.css'),'utf8');
  assert.match(src,/favoritesRoot\(\)\{/);assert.match(src,/if\(bar\.parentElement!==root\)root\.append\(bar\)/);assert.match(src,/resetFavoritesPosition\(\)\{this\.preferences\[this\.favoritesKey\(\)\]=null/);
  assert.match(src,/window\.addEventListener\('scroll',again,\{passive:true,capture:true\}\)/);assert.match(css,/#drawingFavorites\.drawing-favorites-free\{position:fixed;z-index:58/);});
+test('favorites toolbar has a thick outer border in dark and light themes',()=>{
+ const fs=require('fs'),path=require('path');const css=fs.readFileSync(path.join(__dirname,'..','chart-drawings.css'),'utf8');
+ assert.match(css,/#drawingFavorites\{border:2px solid #5b8def;/);assert.match(css,/html\[data-theme="light"\] #drawingFavorites\{border-color:#2563eb;/);});
