@@ -19,3 +19,9 @@ test('forex daily bars use the previous close as open and group into weeks',asyn
  const end=Date.UTC(2026,10,10)*1;const d=await S.candles(json,'USDKRW','1d',end,new AbortController().signal);
  const nov3=d.find(b=>b.time===Date.UTC(2026,10,3)/1000);assert.equal(nov3.open,1400);assert.equal(nov3.close,1410);
  await assert.rejects(()=>S.candles(json,'USDKRW','15m',end,new AbortController().signal),/일·주·월봉/);});
+test('forex history uses the new api.frankfurter.dev v2 rows and still reads the old v1 shape',async()=>{
+ assert.equal(S.parseForex([{date:'2026-11-06',base:'USD',quote:'KRW',rate:1450.5}]).get('2026-11-06'),1450.5);
+ assert.equal(S.parseForex({rates:{'2026-11-06':{KRW:1449}}}).get('2026-11-06'),1449);
+ S._forexCache.clear();const urls=[];const json=async(url,params)=>{urls.push(url);if(url.includes('/v2/'))throw Error('blocked');return {rates:{'2026-11-03':{KRW:1410}}};};
+ const d=await S.candles(json,'USDKRW','1d',Date.UTC(2026,10,4),new AbortController().signal);
+ assert.ok(urls.every(u=>u.startsWith('https://api.frankfurter.dev/')));assert.ok(urls.some(u=>u.includes('/v1/')));assert.ok(d.some(b=>b.close===1410));});

@@ -50,12 +50,22 @@
 
  // ---- 원·달러 일별 환율(유럽중앙은행, frankfurter) ----
  const forexCache=new Map();// 'YYYY' → Map(day → rate)
+ // v2: [{date,base,quote,rate}] · v1: {rates:{날짜:{KRW}}} 두 형식을 모두 읽습니다.
+ function parseForex(j){const map=new Map();
+  if(Array.isArray(j)){for(const r of j){const rate=Number(r?.rate);if(r?.date&&String(r.quote||'KRW').toUpperCase()==='KRW'&&Number.isFinite(rate)&&rate>0)map.set(String(r.date).slice(0,10),rate);}}
+  else for(const [day,v] of Object.entries(j?.rates||{})){const rate=Number(v?.KRW);if(Number.isFinite(rate)&&rate>0)map.set(day,rate);}
+  return map;}
  async function forexYear(json,year,signal){
   const now=new Date(),thisYear=now.getUTCFullYear();
   const cached=forexCache.get(year);if(cached&&(year<thisYear||Date.now()-cached.at<3600000))return cached.map;
-  const end=year<thisYear?year+'-12-31':now.toISOString().slice(0,10);
-  const j=await json('https://api.frankfurter.app/'+year+'-01-01..'+end,{from:'USD',to:'KRW'},signal);
-  const map=new Map();for(const [day,v] of Object.entries(j?.rates||{})){const rate=Number(v?.KRW);if(Number.isFinite(rate)&&rate>0)map.set(day,rate);}
+  const start=year+'-01-01',end=year<thisYear?year+'-12-31':now.toISOString().slice(0,10);
+  // frankfurter는 주소를 api.frankfurter.dev로 옮겼습니다(옛 api.frankfurter.app은 브라우저에서 막힘). 새 v2 → 옛 형식 v1 순서로 시도합니다.
+  let j=null,lastError=null;
+  for(const [url,params] of [['https://api.frankfurter.dev/v2/rates',{base:'USD',quotes:'KRW',from:start,to:end}],['https://api.frankfurter.dev/v1/'+start+'..'+end,{base:'USD',symbols:'KRW'}]]){
+   try{j=await json(url,params,signal);if(parseForex(j).size||year<1999)break;}catch(error){if(signal?.aborted)throw error;lastError=error;}
+  }
+  if(!j){throw lastError||Error('원·달러 환율 이력을 불러오지 못했습니다.');}
+  const map=parseForex(j);
   forexCache.set(year,{map,at:Date.now()});return map;
  }
  async function forexRange(json,fromSec,toSec,signal){
@@ -83,7 +93,8 @@
 
  async function kimchiCandles(json,interval,endMs,signal,recent){
   const usdt=await upbitCandles(json,interval,endMs,signal,recent);if(!usdt.bars.length)return usdt;
-  const days=await forexRange(json,usdt.bars[0].time-10*86400,usdt.bars.at(-1).time,signal),live=liveForex();
+  // 과거 환율을 못 받으면 실시간 환율 하나로 계산합니다(차트는 계속 보이고, 과거 김프는 근사값).
+  let days=new Map();try{days=await forexRange(json,usdt.bars[0].time-10*86400,usdt.bars.at(-1).time,signal);}catch(error){if(signal?.aborted)throw error;}const live=liveForex();
   const pct=(v,fx)=>Math.round((v/fx-1)*1e6)/1e4;
   const bars=[];for(const b of usdt.bars){const fx=rateOn(days,b.time,live);if(!fx)continue;bars.push({time:b.time,open:pct(b.open,fx),high:pct(b.high,fx),low:pct(b.low,fx),close:pct(b.close,fx),volume:b.volume});}
   return {bars,complete:usdt.complete};
@@ -96,5 +107,5 @@
   const result=m.id==='USDTKRW'?await upbitCandles(json,interval,endMs,signal,recent):m.id==='KIMCHI'?await kimchiCandles(json,interval,endMs,signal,recent):await forexCandles(json,interval,endMs,signal,recent);
   return result.bars.filter(b=>b.time*1000<=endMs+SECONDS[interval]*1000);
  }
- return {EXCHANGE,MARKETS,DAILY_INTERVALS,has,info,intervalFor,candles,group,bucket,rateOn,_forexCache:forexCache};
+ return {EXCHANGE,MARKETS,DAILY_INTERVALS,has,info,intervalFor,candles,group,bucket,rateOn,parseForex,_forexCache:forexCache};
 });

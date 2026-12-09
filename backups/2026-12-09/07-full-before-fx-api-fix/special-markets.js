@@ -1,0 +1,100 @@
+(function(root,factory){'use strict';const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.SpecialMarkets=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ // [달러·김프 차트] 거래소 선물 코인이 아닌 세 가지 특별 차트(거래소 값 'SPECIAL').
+ //  - USDTKRW : 업비트 KRW-USDT 캔들(분봉~월봉, 실시간)
+ //  - KIMCHI  : 김치 프리미엄(%) = 업비트 USDT ÷ 원·달러 환율 − 1. 과거 환율은 하루 단위(유럽중앙은행), 오늘은 실시간 환율
+ //  - USDKRW  : 원·달러 환율. 과거는 하루 단위(일·주·월봉만), 오늘 봉은 실시간 환율
+ // 펀딩비·정산 주기는 없으므로 그 패널은 비어 있습니다.
+ const EXCHANGE='SPECIAL';
+ const MARKETS=Object.freeze({
+  USDTKRW:{id:'USDTKRW',label:'USDT/KRW',name:'업비트 USDT 원화 가격',short:'USDT',unit:'원',daily:false},
+  KIMCHI:{id:'KIMCHI',label:'김프 %',name:'김치 프리미엄(USDT ÷ 환율 − 1)',short:'김프',unit:'%',daily:false},
+  USDKRW:{id:'USDKRW',label:'USD/KRW',name:'원·달러 환율',short:'환율',unit:'원',daily:true}
+ });
+ const DAILY_INTERVALS=['1d','1w','1M'];
+ const SECONDS={'1m':60,'3m':180,'5m':300,'15m':900,'30m':1800,'1h':3600,'2h':7200,'4h':14400,'1d':86400,'1w':604800,'1M':2592000};
+ // 업비트가 직접 주는 단위. 2시간은 1시간봉을, 주·월봉은 일봉을 묶어 만듭니다.
+ const UPBIT_SOURCE={'1m':['minutes/1',60],'3m':['minutes/3',180],'5m':['minutes/5',300],'15m':['minutes/15',900],'30m':['minutes/30',1800],'1h':['minutes/60',3600],'2h':['minutes/60',3600],'4h':['minutes/240',14400],'1d':['days',86400],'1w':['days',86400],'1M':['days',86400]};
+ const has=symbol=>Object.prototype.hasOwnProperty.call(MARKETS,String(symbol||'').toUpperCase());
+ const info=symbol=>MARKETS[String(symbol||'').toUpperCase()]||null;
+ function intervalFor(symbol,interval){return info(symbol)?.daily&&!DAILY_INTERVALS.includes(interval)?'1d':interval;}
+ function bucket(time,interval){
+  if(interval==='1M'){const d=new Date(time*1000);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1000;}
+  if(interval==='1w')return Math.floor((time+3*86400)/604800)*604800-3*86400;
+  return Math.floor(time/SECONDS[interval])*SECONDS[interval];
+ }
+ // 작은 봉을 큰 봉으로 묶습니다. complete=false인 맨 앞 묶음(페이지 경계에서 잘렸을 수 있음)은 버립니다.
+ function group(rows,interval,{dropFirstPartial=false}={}){
+  const out=[];let current=null,firstKey=null;
+  for(const r of rows){const key=bucket(r.time,interval);if(firstKey===null)firstKey=key;
+   if(!current||current.time!==key){current={time:key,open:r.open,high:r.high,low:r.low,close:r.close,volume:r.volume||0,_first:r.time};out.push(current);}
+   else{current.high=Math.max(current.high,r.high);current.low=Math.min(current.low,r.low);current.close=r.close;current.volume+=r.volume||0;}}
+  if(dropFirstPartial&&out.length&&out[0]._first!==out[0].time)out.shift();
+  return out.map(({_first,...bar})=>bar);
+ }
+ const dayKey=sec=>new Date(sec*1000).toISOString().slice(0,10);
+ const iso=ms=>new Date(ms).toISOString().slice(0,19)+'Z';
+
+ // ---- 업비트 KRW-USDT ----
+ async function upbitCandles(json,interval,endMs,signal,recent){
+  const [path,step]=UPBIT_SOURCE[interval]||UPBIT_SOURCE['1h'];
+  const count=recent?Math.min(200,Math.max(3,Math.ceil(SECONDS[interval]/step)*3+2)):200;
+  const rows=await json('https://api.upbit.com/v1/candles/'+path,{market:'KRW-USDT',count,to:recent?undefined:iso(endMs)},signal);
+  if(!Array.isArray(rows))throw Error('업비트 캔들 응답 형식 오류');
+  const bars=rows.map(r=>({time:Math.floor(Date.parse(String(r.candle_date_time_utc)+'Z')/1000),open:Number(r.opening_price),high:Number(r.high_price),low:Number(r.low_price),close:Number(r.trade_price),volume:Number(r.candle_acc_trade_volume)||0}))
+   .filter(b=>Number.isFinite(b.time)&&[b.open,b.high,b.low,b.close].every(Number.isFinite)).sort((a,b)=>a.time-b.time);
+  const factor=SECONDS[interval]/step;
+  if(factor===1)return {bars,complete:rows.length<count};
+  return {bars:group(bars,interval,{dropFirstPartial:rows.length>=count}),complete:rows.length<count};
+ }
+
+ // ---- 원·달러 일별 환율(유럽중앙은행, frankfurter) ----
+ const forexCache=new Map();// 'YYYY' → Map(day → rate)
+ async function forexYear(json,year,signal){
+  const now=new Date(),thisYear=now.getUTCFullYear();
+  const cached=forexCache.get(year);if(cached&&(year<thisYear||Date.now()-cached.at<3600000))return cached.map;
+  const end=year<thisYear?year+'-12-31':now.toISOString().slice(0,10);
+  const j=await json('https://api.frankfurter.app/'+year+'-01-01..'+end,{from:'USD',to:'KRW'},signal);
+  const map=new Map();for(const [day,v] of Object.entries(j?.rates||{})){const rate=Number(v?.KRW);if(Number.isFinite(rate)&&rate>0)map.set(day,rate);}
+  forexCache.set(year,{map,at:Date.now()});return map;
+ }
+ async function forexRange(json,fromSec,toSec,signal){
+  const a=new Date(fromSec*1000).getUTCFullYear(),b=new Date(toSec*1000).getUTCFullYear(),days=new Map();
+  for(let y=Math.max(1999,a-(new Date(fromSec*1000).getUTCMonth()===0?1:0));y<=b;y++){const m=await forexYear(json,y,signal);for(const [k,v] of m)days.set(k,v);}
+  return days;
+ }
+ // 주말·휴일은 직전 영업일 환율을 그대로 씁니다. 오늘(아직 일별 값이 없을 때)은 실시간 환율.
+ function rateOn(days,sec,live){const today=dayKey(Date.now()/1000),key=dayKey(sec);if(key>=today&&Number.isFinite(live))return live;
+  let t=sec;for(let i=0;i<10;i++){const v=days.get(dayKey(t));if(v)return v;t-=86400;}return Number.isFinite(live)?live:null;}
+ const round2=v=>Math.round(v*100)/100;
+ function liveForex(){try{const own=globalThis.__usdRate?.state?.forex;if(Number.isFinite(own))return own;}catch{}try{const top=globalThis.top?.__usdRate?.state?.forex;if(Number.isFinite(top))return top;}catch{}return null;}
+
+ async function forexCandles(json,interval,endMs,signal,recent){
+  const toSec=Math.floor(endMs/1000),fromSec=toSec-(recent?20:interval==='1M'?3650:interval==='1w'?1400:420)*86400;
+  const days=await forexRange(json,fromSec,toSec,signal),keys=[...days.keys()].filter(k=>k>=dayKey(fromSec)&&k<=dayKey(toSec)).sort();
+  let prev=null;const daily=[];
+  for(const k of keys){const close=days.get(k),open=prev??close;daily.push({time:Date.parse(k+'T00:00:00Z')/1000,open,high:Math.max(open,close),low:Math.min(open,close),close,volume:0});prev=close;}
+  const liveRaw=liveForex(),live=Number.isFinite(liveRaw)?round2(liveRaw):null,today=Date.parse(dayKey(Date.now()/1000)+'T00:00:00Z')/1000;
+  if(Number.isFinite(live)&&toSec>=today){const last=daily.at(-1);if(last&&last.time===today){last.close=live;last.high=Math.max(last.high,live);last.low=Math.min(last.low,live);}
+   else daily.push({time:today,open:last?.close??live,high:Math.max(last?.close??live,live),low:Math.min(last?.close??live,live),close:live,volume:0});}
+  const bars=interval==='1d'?daily:group(daily,interval,{dropFirstPartial:!recent});
+  return {bars,complete:recent?false:new Date(fromSec*1000).getUTCFullYear()<=1999};
+ }
+
+ async function kimchiCandles(json,interval,endMs,signal,recent){
+  const usdt=await upbitCandles(json,interval,endMs,signal,recent);if(!usdt.bars.length)return usdt;
+  const days=await forexRange(json,usdt.bars[0].time-10*86400,usdt.bars.at(-1).time,signal),live=liveForex();
+  const pct=(v,fx)=>Math.round((v/fx-1)*1e6)/1e4;
+  const bars=[];for(const b of usdt.bars){const fx=rateOn(days,b.time,live);if(!fx)continue;bars.push({time:b.time,open:pct(b.open,fx),high:pct(b.high,fx),low:pct(b.low,fx),close:pct(b.close,fx),volume:b.volume});}
+  return {bars,complete:usdt.complete};
+ }
+
+ async function candles(json,symbol,interval,endMs,signal,recent=false){
+  const m=info(symbol);if(!m)throw Error('지원하지 않는 달러·김프 차트입니다.');
+  if(!SECONDS[interval])throw Error('지원하지 않는 타임프레임입니다.');
+  if(m.id==='USDKRW'&&!DAILY_INTERVALS.includes(interval))throw Error('원·달러 환율은 일·주·월봉만 볼 수 있습니다.');
+  const result=m.id==='USDTKRW'?await upbitCandles(json,interval,endMs,signal,recent):m.id==='KIMCHI'?await kimchiCandles(json,interval,endMs,signal,recent):await forexCandles(json,interval,endMs,signal,recent);
+  return result.bars.filter(b=>b.time*1000<=endMs+SECONDS[interval]*1000);
+ }
+ return {EXCHANGE,MARKETS,DAILY_INTERVALS,has,info,intervalFor,candles,group,bucket,rateOn,_forexCache:forexCache};
+});

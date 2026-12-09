@@ -9,7 +9,7 @@
  const FOREX_SOURCES=[
   {id:'dunamu',label:'두나무 실시간 환율',daily:false,url:'https://quotation-api-cdn.dunamu.com/v1/forex/recent?codes=FRX.KRWUSD',parse:j=>{const r=Array.isArray(j)?j[0]:null;const v=Number(r?.basePrice);return Number.isFinite(v)&&v>0?{value:v,time:Number(r.timestamp)||Date.parse((r.date||'')+'T'+(r.time||'00:00:00')+'+09:00')||Date.now()}:null;}},
   {id:'erapi',label:'공개 환율(하루 단위)',daily:true,url:'https://open.er-api.com/v6/latest/USD',parse:j=>{const v=Number(j?.rates?.KRW);return Number.isFinite(v)&&v>0?{value:v,time:(Number(j.time_last_update_unix)||0)*1000||Date.now()}:null;}},
-  {id:'frankfurter',label:'유럽중앙은행 환율(하루 단위)',daily:true,url:'https://api.frankfurter.app/latest?from=USD&to=KRW',parse:j=>{const v=Number(j?.rates?.KRW);return Number.isFinite(v)&&v>0?{value:v,time:Date.parse((j.date||'')+'T16:00:00+01:00')||Date.now()}:null;}}
+  {id:'frankfurter',label:'유럽중앙은행 환율(하루 단위)',daily:true,url:'https://api.frankfurter.dev/v2/rate/usd/krw',parse:j=>{const v=Number(j?.rate??j?.rates?.KRW);return Number.isFinite(v)&&v>0?{value:v,time:Date.parse((j.date||'')+'T16:00:00+01:00')||Date.now()}:null;}}
  ];
  // 소수점이 있는 값(환율 1,468.4)은 한 자리까지, 정수 값(업비트 USDT 1,495)은 정수로 보여 줍니다.
  const won=v=>Number.isFinite(v)?v.toLocaleString('ko-KR',{minimumFractionDigits:Number.isInteger(v)?0:1,maximumFractionDigits:Number.isInteger(v)?0:1}):'—';
