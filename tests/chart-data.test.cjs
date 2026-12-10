@@ -43,10 +43,11 @@ test('returning from a paused feed retains all returned minute bars, including c
  assert.equal(result.bars.length,180);assert.equal(result.changed.length,80);
  assert.ok(result.bars.every((b,i)=>b.time===stamp+i*60));
 });
+test('more than a day left shows days and hours like TradingView',()=>{assert.equal(data.countdown(0,86400*30,86400*30-(21*86400+11*3600+43*60)),'21d 11h');assert.equal(data.countdown(0,86400,1),'23:59:59');});
 test('all supported timeframes count down at the actual UTC candle boundary',()=>{
  for(const seconds of Object.values(timeframes.seconds)){
   const remaining=seconds-1,h=Math.floor(remaining/3600),m=Math.floor(remaining%3600/60),s=remaining%60,pad=n=>String(n).padStart(2,'0');
-  assert.equal(data.countdown(stamp,seconds,stamp+1),h?`${pad(h)}:${pad(m)}:${pad(s)}`:`${pad(m)}:${pad(s)}`);
+  assert.equal(data.countdown(stamp,seconds,stamp+1),h>=24?`${Math.floor(h/24)}d ${h%24}h`:h?`${pad(h)}:${pad(m)}:${pad(s)}`:`${pad(m)}:${pad(s)}`);
   assert.equal(data.countdown(stamp,seconds,stamp+seconds),'00:00');
  }
 });

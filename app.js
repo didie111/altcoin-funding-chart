@@ -37,7 +37,9 @@ function clampAutoscaleMargins(series,info){const m=info&&info.margins;if(!m)ret
 // indicators.js(StudyPanelManager)가 패널 삭제/재추가 시 아래 변수들을 다시 대입하므로 let 이어야 합니다.
 let volume=chart.addSeries(LC.HistogramSeries,{priceFormat:{type:'volume'},lastValueVisible:false},1);
 let funding=chart.addSeries(LC.HistogramSeries,{priceFormat:{type:'custom',minMove:0.000001,formatter:v=>ChartData.fundingPercent(v,compactAxisLabels?4:6)},lastValueVisible:false},2);
-function fundingLiveOptions(){return {color:'#fbbf24',lineWidth:2,lineStyle:LC.LineStyle.Dashed,title:'현재',priceFormat:{type:'custom',minMove:.000001,formatter:v=>ChartData.fundingPercent(v,compactAxisLabels?4:6)},lastValueVisible:true,priceLineVisible:true,priceLineStyle:LC.LineStyle.Dashed,pointMarkersVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:original=>{const info=original();return info?.priceRange?{...info,priceRange:{minValue:Math.min(0,info.priceRange.minValue),maxValue:Math.max(0,info.priceRange.maxValue)}}:null;}};}
+// PC 분할 칸에서는 가격표 폭을 줄이려고 '현재' 글자를 빼고 숫자만 보입니다(노란 점선·색으로 구분).
+function fundingLiveTitle(stale=false){return typeof compactTouchAxis!=='undefined'&&compactTouchAxis==='desktop-split'?'':stale?'이전값':'현재';}
+function fundingLiveOptions(){return {color:'#fbbf24',lineWidth:2,lineStyle:LC.LineStyle.Dashed,title:typeof fundingLiveTitle==='function'?fundingLiveTitle():'현재',priceFormat:{type:'custom',minMove:.000001,formatter:v=>ChartData.fundingPercent(v,compactAxisLabels?4:6)},lastValueVisible:true,priceLineVisible:true,priceLineStyle:LC.LineStyle.Dashed,pointMarkersVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:original=>{const info=original();return info?.priceRange?{...info,priceRange:{minValue:Math.min(0,info.priceRange.minValue),maxValue:Math.max(0,info.priceRange.maxValue)}}:null;}};}
 let fundingLive=chart.addSeries(LC.LineSeries,fundingLiveOptions(),2);
 // 지표 사이 가로 구분선: 누르고 있는 동안(마우스·터치) 파란 선과 "⇕ 높이 조절" 표시로 선택된 것을 보여 줍니다.
 // [트레이딩뷰처럼 지표 구분선 끌기] 차트 라이브러리 기본은 바로 위·아래 패널만 바꿔서, 아래 패널이 최소 높이면 더 내릴 수 없었습니다.
@@ -406,12 +408,17 @@ function rulerInteraction(){
  host.style.cursor=active?'crosshair':'';
 }
 // 터치(휴대폰·태블릿) 화면은 트레이딩뷰 모바일처럼 가격축을 글자 폭만큼만 쓰고 글자를 11px로 줄입니다.
-let compactTouchAxis=null;
-function applyTouchLayout({pageScroll,overview,touch=pageScroll}){
+// PC도 거래소 차트처럼 가격축을 글자 폭만큼만 씁니다(예전: 최소 100px이라 분할 칸에서 가격표가 차트의 1/3을 차지).
+// PC 분할 칸은 휴대폰처럼 짧은 숫자(펀딩비 소수 4자리, 정산 주기 h)와 11px 글자를 씁니다.
+var compactTouchAxis;// 위쪽(펀딩비 현재값 선)에서도 쓰므로 var
+function axisLayout(axis){return {fontSize:axis==='overview'?10:axis==='desktop'?12:11,minimumWidth:axis==='overview'?42:0};}
+function applyTouchLayout({pageScroll,overview,touch=pageScroll,split=false}){
  if(pageTouchScroll!==pageScroll){pageTouchScroll=pageScroll;rulerInteraction();}
- const axis=overview?'overview':touch?'touch':'desktop';
- if(compactTouchOverview!==overview||compactTouchAxis!==axis){compactTouchOverview=overview;compactTouchAxis=axis;compactAxisLabels=axis!=='desktop';chart.applyOptions({layout:{fontSize:overview?10:touch?11:12},rightPriceScale:{minimumWidth:overview?42:touch?0:100}});schedule();}
+ const axis=overview?'overview':touch?'touch':split?'desktop-split':'desktop';
+ if(compactTouchOverview!==overview||compactTouchAxis!==axis){compactTouchOverview=overview;compactTouchAxis=axis;compactAxisLabels=axis!=='desktop';const l=axisLayout(axis);chart.applyOptions({layout:{fontSize:l.fontSize},rightPriceScale:{minimumWidth:l.minimumWidth}});try{fundingLive?.applyOptions({title:fundingLiveTitle(fundingLive.options().color==='#94a3b8')});}catch{}schedule();}
 }
+// 휠로 가격을 확대하는 동안 넓혀 둔 가격축 폭을 종목을 바꿀 때 원래대로 돌립니다(계속 넓은 채로 남지 않게).
+function resetPriceAxisWidth(){if(compactTouchAxis)chart.applyOptions({rightPriceScale:{minimumWidth:axisLayout(compactTouchAxis).minimumWidth}});}
 function endRulerDrag(){if(rulerPointer!==null&&rulerCapture?.hasPointerCapture(rulerPointer))rulerCapture.releasePointerCapture(rulerPointer);rulerCapture=null;rulerDragging=false;rulerPointer=null;rulerInteraction();}
 function toggleRuler(enabled){if(enabled&&chartDrawings?.capturesChart())chartDrawings.setTool('cross');endRulerDrag();rulerEnabled=enabled;rulerBtn.classList.toggle('active',enabled);rulerBtn.setAttribute('aria-pressed',String(enabled));clearRuler();rulerInteraction();if(enabled)status('줄자: 가격 차트에서 누른 채 드래그하세요. Shift+드래그도 가능 · Esc 종료');}
 rulerBtn.onclick=()=>toggleRuler(!rulerEnabled);
@@ -475,7 +482,7 @@ function placeChartClock(){
  if(priceClock.hidden)return;
  priceClock.replaceChildren(Object.assign(document.createElement('span'),{textContent:candles.priceFormatter().format(latest.close)}),Object.assign(document.createElement('span'),{textContent:live?ChartData.countdown(latest.time,step,now,TimeframeEngine.end(latest.time,loadedMarket.int)):'00:00'}));
  priceClock.dataset.live=String(Boolean(live));priceClock.title=live?'현재 '+$('intervalSelect').selectedOptions[0].text+' 봉 마감까지 남은 시간':'다음 실시간 캔들 확인 대기';
- setStyle(priceClock,'left',width+'px');setStyle(priceClock,'width',Math.max(compactTouchOverview||compactTouchAxis==='touch'?0:70,rulerHost.clientWidth-width)+'px');setStyle(priceClock,'top',pane.top+Math.max(0,Math.min(pane.height-30,y-13))+'px');setStyle(priceClock,'background',latest.close>=latest.open?'#22c55e':'#ef4444');
+ setStyle(priceClock,'left',width+'px');setStyle(priceClock,'width',Math.max(compactTouchOverview||compactTouchAxis!=='desktop'?0:56,rulerHost.clientWidth-width)+'px');setStyle(priceClock,'top',pane.top+Math.max(0,Math.min(pane.height-30,y-13))+'px');setStyle(priceClock,'background',latest.close>=latest.open?'#22c55e':'#ef4444');
 }
 function placeCursorPrice(hit){
  const pane=hit?.pane,width=chart.timeScale().width();
@@ -1154,7 +1161,7 @@ function renderLiveFunding(full=true) {
   if(full)fundingLive.setData(FundingEngine.liveSeriesData(all.slice(windowStart, windowEnd), session?.liveRows ?? []));
   else {const first=all[windowStart]?.time,last=all[windowEnd-1]?.time;for(const row of (session?.liveRows??[]).slice(-2)){if(row.time>=first&&row.time<=last&&TimeframeEngine.indexAt(all,row.time,loadedMarket.int)>=0)fundingLive.update({time:row.time,value:row.rate},row.time<last);}}
   const stale = Boolean(entry?.error || session?.abort.signal.aborted);
-  fundingLive.applyOptions({color: stale ? '#94a3b8' : '#fbbf24', title: stale ? '이전값' : '현재'});
+  fundingLive.applyOptions({color: stale ? '#94a3b8' : '#fbbf24', title: typeof fundingLiveTitle==='function' ? fundingLiveTitle(stale) : stale ? '이전값' : '현재'});
   studyPanels?.updateFundingLegend();
   schedule();
 }
@@ -1594,7 +1601,7 @@ async function loadData(options={}){let dateTarget=Number.isFinite(options.dateT
   // 이어서 타임프레임을 또 바꾸면(그 사이 차트를 움직이지 않았으면) 처음 보던 날짜를 계속 기준으로(큰 봉에서 오른쪽이 비어 최신처럼 보여도)
   if(timeframeCarry&&chartDateFocus?.carry&&chartDateFocus.id===run&&Number.isFinite(chartDateFocus.leftTime))timeframeCarry={...timeframeCarry,follow:false,leftTime:chartDateFocus.leftTime};}catch{}}
  if(timeframeCarry&&!timeframeCarry.follow&&duration[$('intervalSelect').value]){const visible=Math.max(10,timeframeCarry.width/timeframeCarry.spacing);dateTarget=Math.min(Math.floor(Date.now()/1000)-duration[$('intervalSelect').value],timeframeCarry.leftTime+Math.floor(visible/2)*duration[$('intervalSelect').value]);/* 미래 날짜로는 요청하지 않음 */timeframeCarry.quiet=true;}
- chartDateFocus=null;clearLocationGuide();if(dateTarget===null)dateNavigation?.cancel();navigationController?.abort();navigationController=new AbortController();controller?.abort();controller=new AbortController();const signal=controller.signal,id=++run,ex=$('exchangeSelect').value,int=$('intervalSelect').value;loadedMarket={ex,symbol,int,id};paneScaleReady='';if(timeframeCarry)timeframeCarry.id=id;globalThis.timeframeUndo?.record(loadedMarket);globalThis.ChartWorkspace?.marketChanged(loadedMarket);if(typeof renderChartChange==='function')renderChartChange();historyState={id,buffer:[],pending:new Set(),exhausted:new Set()};$('historyLoading').hidden=true;chartSymbolLabel.textContent=ex==='SPECIAL'?SpecialMarkets.info(symbol).label:FundingEngine.contract(ex,symbol);if(chartSymbolLabel.dataset)chartSymbolLabel.dataset.base=String(symbol).replace(/[-_]?USDT?$/i,'')||symbol;chartSymbolLabel.title=ex+' · '+chartSymbolLabel.textContent+' · '+$('intervalSelect').selectedOptions[0].text;busy=true;clearRuler();selectedSignal=null;for(const s of paneScaleSeries)resetCustomPriceRange(s);all=[];rates=[];signals=[];mapped.clear();strategySignals=[];signalFundingPage=0;candles.setData([]);volume?.setData([]);funding?.setData([]);settlementCycle?.setData([]);cycleMarkers?.setMarkers([]);studyPanels?.clearData();cycleHistory=[];cycleTransitions=[];cycleValues.clear();cycleFast=new Uint8Array(0);officialCycle=null;otherCycles=[];unmappedFunding=[];cycleCaption.textContent='정산 주기: 이력 수집 중';cycleBadge.hidden=true;markers.setMarkers([]);renderList();
+ chartDateFocus=null;clearLocationGuide();if(dateTarget===null)dateNavigation?.cancel();navigationController?.abort();navigationController=new AbortController();controller?.abort();controller=new AbortController();const signal=controller.signal,id=++run,ex=$('exchangeSelect').value,int=$('intervalSelect').value;loadedMarket={ex,symbol,int,id};paneScaleReady='';if(typeof resetPriceAxisWidth==='function')resetPriceAxisWidth();if(timeframeCarry)timeframeCarry.id=id;globalThis.timeframeUndo?.record(loadedMarket);globalThis.ChartWorkspace?.marketChanged(loadedMarket);if(typeof renderChartChange==='function')renderChartChange();historyState={id,buffer:[],pending:new Set(),exhausted:new Set()};$('historyLoading').hidden=true;chartSymbolLabel.textContent=ex==='SPECIAL'?SpecialMarkets.info(symbol).label:FundingEngine.contract(ex,symbol);if(chartSymbolLabel.dataset)chartSymbolLabel.dataset.base=String(symbol).replace(/[-_]?USDT?$/i,'')||symbol;chartSymbolLabel.title=ex+' · '+chartSymbolLabel.textContent+' · '+$('intervalSelect').selectedOptions[0].text;busy=true;clearRuler();selectedSignal=null;for(const s of paneScaleSeries)resetCustomPriceRange(s);all=[];rates=[];signals=[];mapped.clear();strategySignals=[];signalFundingPage=0;candles.setData([]);volume?.setData([]);funding?.setData([]);settlementCycle?.setData([]);cycleMarkers?.setMarkers([]);studyPanels?.clearData();cycleHistory=[];cycleTransitions=[];cycleValues.clear();cycleFast=new Uint8Array(0);officialCycle=null;otherCycles=[];unmappedFunding=[];cycleCaption.textContent='정산 주기: 이력 수집 중';cycleBadge.hidden=true;markers.setMarkers([]);renderList();
  $('coverage').textContent='선택 거래소 USDT 무기한 선물 · 제공 가능한 이력 끝까지 수집 · 과거 구간은 날짜로 이동(Alt+G) 또는 하단 슬라이더로 이동 · 전체 이력은 계속 수집';
  status(`${typeof marketName==='function'?marketName(ex,symbol):ex+' '+symbol} · 과거 이력 수집 시작`);startFundingUpdates(ex,symbol,int,id);
  const context={ex,symbol,int,id,signal};

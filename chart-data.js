@@ -40,6 +40,8 @@ const ChartData = (() => {
     const remaining=Math.max(0,Math.ceil(closing-now));
     const h=Math.floor(remaining/3600),m=Math.floor(remaining%3600/60),s=remaining%60;
     const pad=v=>String(v).padStart(2,'0');
+    // 하루 넘게 남으면 트레이딩뷰처럼 '21d 11h'(예전 '515:43:45'는 가격표를 넓혔습니다)
+    if (h >= 24) return `${Math.floor(h/24)}d ${h%24}h`;
     return h ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
   }
   function currentCycle(quote, official, records, now=Date.now()/1000) {

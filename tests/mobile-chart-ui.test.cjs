@@ -30,9 +30,9 @@ test('funding axis labels trim trailing zeros, keep 4 decimals, and drop % only 
   assert.equal(ChartData.fundingPercent(NaN), '');
 });
 
-test('touch screens let the price axis shrink to its labels; desktop keeps the 100px axis', () => {
+test('touch screens and PC let the price axis shrink to its labels like the exchange chart; PC split cells use short labels', () => {
   const app = read('app.js');
-  const source = app.slice(app.indexOf('let compactTouchAxis=null;'), app.indexOf('function endRulerDrag()'));
+  const source = app.slice(app.indexOf('var compactTouchAxis;'), app.indexOf('function endRulerDrag()'));
   const applied = [];
   const ctx = {pageTouchScroll: false, compactTouchOverview: false, compactAxisLabels: false, rulerInteraction() {}, queueMicrotask: fn => fn(), schedule() {},
     chart: {applyOptions: o => applied.push(o)}};
@@ -42,8 +42,11 @@ test('touch screens let the price axis shrink to its labels; desktop keeps the 1
   assert.deepEqual(plain(applied.at(-1)), {layout: {fontSize: 11}, rightPriceScale: {minimumWidth: 0}});
   assert.equal(ctx.compactAxisLabels, true);
   ctx.layout({pageScroll: false, overview: false, touch: false});
-  assert.deepEqual(plain(applied.at(-1)), {layout: {fontSize: 12}, rightPriceScale: {minimumWidth: 100}});
+  assert.deepEqual(plain(applied.at(-1)), {layout: {fontSize: 12}, rightPriceScale: {minimumWidth: 0}});
   assert.equal(ctx.compactAxisLabels, false);
+  ctx.layout({pageScroll: false, overview: false, touch: false, split: true});
+  assert.deepEqual(plain(applied.at(-1)), {layout: {fontSize: 11}, rightPriceScale: {minimumWidth: 0}});
+  assert.equal(ctx.compactAxisLabels, true);
   ctx.layout({pageScroll: true, overview: true, touch: true});
   assert.deepEqual(plain(applied.at(-1)), {layout: {fontSize: 10}, rightPriceScale: {minimumWidth: 42}});
   const count = applied.length;
