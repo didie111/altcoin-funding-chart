@@ -92,3 +92,7 @@ test('좁은 칸에서 위쪽 등락률 배지가 숨겨지면 작은 등락률�
 
 test('좁은 칸 등락률은 코인 이름 버튼 바로 아래(위쪽 막대를 늘려서) 보여 준다',()=>{
  assert.match(source,/bar\.classList\.toggle\('has-change-under',show\)/);const css=require('fs').readFileSync(require('path').join(__dirname,'..','chart-workspace.css'),'utf8');assert.match(css,/#chartTopbar\.has-change-under\{height:auto!important;padding-bottom:19px!important\}/);assert.doesNotMatch(css,/#chartTopbar\.has-change-under\{position:relative/);});
+test('아이콘 우선순위: 이름을 감춰도 지표 숨기기(👁)는 남고, A·L은 전체화면 버튼(⛶)과 겹치면 위로 피하거나 숨는다',()=>{
+ assert.match(source,/legend-collapsed \.pane-tools > button:not\(\[data-panel-action="hide"\]\)/);assert.doesNotMatch(source,/'\.legend-collapsed \.pane-header-left\{display:none!important\}'/);
+ const ind=require('fs').readFileSync(require('path').join(__dirname,'..','indicators.js'),'utf8');
+ assert.match(ind,/fullscreenBlock\(item, controls, top\)/);assert.match(ind,/controls\.hidden = hidden \|\| yieldToTools \|\| controls\.__yieldFullscreen;/);});
