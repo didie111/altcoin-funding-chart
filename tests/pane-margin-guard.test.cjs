@@ -51,7 +51,21 @@ test('A (auto) and L (log) button states per pane survive a reload',()=>{
  assert.match(source,/const PANE_SCALE_KEY='funding-chart-pane-scales-v1'/);
  assert.match(source,/else openSavedChartView\(\);restorePaneScales\(\);\}/);
  assert.match(source,/try\{rememberPaneScales\(\);\}catch\{\}/);
- assert.match(source,/sameMarket&&want\.range&&want\.range\.to>want\.range\.from\?want\.range:scale\.getVisibleRange\(\)/);});
+ assert.match(source,/sameMarket&&want\.range&&want\.range\.to>want\.range\.from\?want\.range:carried\|\|scale\.getVisibleRange\(\)/);});
+test('늘린 지표 축은 거래소·종목·타임프레임마다 따로 기억하고, 처음 가는 타임프레임은 같은 종목 축을 이어받음',()=>{
+ const vm=require('vm');const pick=s=>source.slice(source.indexOf('function '+s+'('),source.indexOf('\nfunction ',source.indexOf('function '+s+'(')+5));
+ const ctx={cellRead:()=>null};vm.createContext(ctx);vm.runInContext(pick('paneScaleStore')+pick('paneScalePick')+pick('paneScaleCarry')+';this.store=paneScaleStore;this.pick=paneScalePick;this.carry=paneScaleCarry;',ctx);
+ const items=ctx.store({market:'BINANCE|BTCUSDT|4h',panels:{rsi:{auto:false,range:{from:10,to:90}}}});
+ assert.ok(items['BINANCE|BTCUSDT|4h'],'예전 저장 형식도 읽음');
+ items['BINANCE|BTCUSDT|1h']={at:5,panels:{volume:{auto:false,range:{from:0,to:200},vmax:100}}};items['BINANCE|ETHUSDT|4h']={at:9,panels:{}};
+ assert.equal(ctx.pick(items,'BINANCE|BTCUSDT|4h').mode,'exact');
+ assert.equal(ctx.pick(items,'BINANCE|BTCUSDT|15m').mode,'symbol');assert.equal(ctx.pick(items,'BINANCE|BTCUSDT|15m').entry.at,5,'같은 종목 중 가장 최근');
+ assert.equal(ctx.pick(items,'BINANCE|SOLUSDT|4h').mode,'other');
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.carry('volume',{range:{from:0,to:200},vmax:100},'symbol',25))),{from:0,to:50},'거래량은 화면 최대 거래량 비율로');
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.carry('price',{range:{from:1,to:2}},'symbol',0))),{from:1,to:2});
+ assert.equal(ctx.carry('price',{range:{from:1,to:2}},'other',0),null,'다른 종목 가격 범위는 이어받지 않음');
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.carry('rsi',{range:{from:5,to:95}},'other',0))),{from:5,to:95},'RSI는 0~100이라 다른 종목도 유지');
+ assert.match(source,/PANE_SCALE_LIMIT=80/);assert.match(source,/cellWrite\(PANE_SCALE_KEY,\{market:state\.market,panels:items\[state\.market\]\.panels,items\}\)/);});
 test('the split layout menu is pushed back inside the screen instead of being cut off',()=>{
  const ws=fs.readFileSync(path.join(__dirname,'..','chart-workspace.js'),'utf8');
  assert.match(ws,/left=Math\.max\(8,Math\.min\(Math\.round\(box\.right-width\),win\.innerWidth-width-8\)\)/);assert.match(ws,/menu\.style\.right='auto';menu\.style\.left=left\+'px'/);});

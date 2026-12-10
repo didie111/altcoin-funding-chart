@@ -921,22 +921,33 @@ function resetScales(){
   series.priceScale().applyOptions({autoScale:true,scaleMargins:{top:0.12,bottom:0.12}});
  }
 }
-// [A·L 버튼 기억] 패널마다 자동 정렬(A)·로그(L) 상태와, A를 끈 경우 보던 가격 범위를 칸별로 저장해 새로고침 뒤에도 그대로 둡니다.
-// 저장한 가격 범위는 같은 코인·거래소·타임프레임일 때만 되살리고, 다르면 A만 끈 채 지금 화면 범위로 고정합니다.
-const PANE_SCALE_KEY='funding-chart-pane-scales-v1';let paneScaleSaveTimer=0,paneScaleSig='',paneScaleRestoring=false;
+// [A·L 버튼 기억] 패널마다 자동 정렬(A)·로그(L) 상태와, A를 끈 경우 보던 가격 범위(세로 축을 늘리거나 줄인 상태)를 칸별로 저장해 새로고침 뒤에도 그대로 둡니다.
+// 예전에는 마지막 1개 종목·타임프레임만 기억해서, 타임프레임을 바꿨다 돌아오면 늘려 둔 지표 축이 처음 상태로 돌아갔습니다.
+// 이제 거래소·종목·타임프레임마다 따로 기억합니다(최근 80개). 처음 가는 타임프레임은 같은 종목에서 쓰던 축을 이어받습니다
+// (가격·펀딩비·RSI·정산 주기는 값 그대로, 거래량은 봉 크기가 달라지므로 화면 최대 거래량 비율로). 다른 종목은 RSI(0~100)만 이어받고 나머지는 A만 끈 채 지금 화면 범위로 고정합니다.
+const PANE_SCALE_KEY='funding-chart-pane-scales-v1',PANE_SCALE_LIMIT=80;let paneScaleSaveTimer=0,paneScaleSig='',paneScaleRestoring=false;
 function paneScaleMarket(){return loadedMarket?[loadedMarket.ex,loadedMarket.symbol,loadedMarket.int].join('|'):'';}
+function paneScaleStore(saved=cellRead(PANE_SCALE_KEY)){const items={...(saved?.items&&typeof saved.items==='object'?saved.items:{})};if(saved?.market&&saved?.panels&&!items[saved.market])items[saved.market]={panels:saved.panels,at:0};return items;}
+function paneScaleVolumeMax(){const r=chart.timeScale().getVisibleLogicalRange();if(!r||!all.length)return 0;let m=0;const a=Math.max(windowStart,windowStart+Math.floor(r.from)),b=Math.min(windowEnd-1,windowStart+Math.ceil(r.to));for(let i=a;i<=b;i++){const v=+all[i]?.volume;if(v>m)m=v;}return m;}
 function paneScaleState(){if(typeof studyPanels==='undefined'||!studyPanels||studyPanels.maximized)return null;const panels={};
  for(const p of studyPanels.active()){const series=studyPanels.primary(p);if(!series||!studyPanels.isVisible(p))continue;const o=series.priceScale().options(),log=o.mode===LC.PriceScaleMode.Logarithmic;let range=null;
   if(!o.autoScale){const r=series.priceScale().getVisibleRange();if(r&&Number.isFinite(r.from)&&Number.isFinite(r.to)&&r.to>r.from)range={from:+r.from.toPrecision(10),to:+r.to.toPrecision(10)};}
-  panels[p.id]={auto:Boolean(o.autoScale),log,range};}
+  panels[p.id]={auto:Boolean(o.autoScale),log,range};if(p.id==='volume'&&range){const vm=paneScaleVolumeMax();if(vm>0)panels[p.id].vmax=+vm.toPrecision(10);}}
  return {market:paneScaleMarket(),panels};}
 function rememberPaneScales(){if(paneScaleRestoring||changingWindow||!all.length)return;const state=paneScaleState();if(!state)return;const sig=JSON.stringify(state);if(sig===paneScaleSig)return;paneScaleSig=sig;
- clearTimeout(paneScaleSaveTimer);paneScaleSaveTimer=setTimeout(()=>{const saved=cellRead(PANE_SCALE_KEY);const next={market:state.market,panels:{...(saved?.panels||{}),...state.panels}};cellWrite(PANE_SCALE_KEY,next);},500);}
-function restorePaneScales(){const saved=cellRead(PANE_SCALE_KEY);if(!saved?.panels||typeof studyPanels==='undefined'||!studyPanels)return;paneScaleRestoring=true;
- const sameMarket=saved.market===paneScaleMarket();
- const apply=()=>{for(const p of studyPanels.active()){const want=saved.panels[p.id],series=studyPanels.primary(p);if(!want||!series)continue;const scale=series.priceScale();
+ clearTimeout(paneScaleSaveTimer);paneScaleSaveTimer=setTimeout(()=>{const items=paneScaleStore();items[state.market]={panels:{...(items[state.market]?.panels||{}),...state.panels},at:Date.now()};
+  for(const k of Object.keys(items).sort((a,b)=>(items[b].at||0)-(items[a].at||0)).slice(PANE_SCALE_LIMIT))delete items[k];
+  cellWrite(PANE_SCALE_KEY,{market:state.market,panels:items[state.market].panels,items});},500);}
+// 저장된 축 상태 중 지금 화면에 쓸 것 고르기: 같은 종목·타임프레임 → 같은 종목 다른 타임프레임(가장 최근) → 다른 종목(가장 최근)
+function paneScalePick(items,key){const [ex,symbol]=key.split('|'),newest=prefix=>Object.entries(items).filter(([k])=>k!==key&&k.startsWith(prefix)).sort((a,b)=>(b[1]?.at||0)-(a[1]?.at||0))[0]?.[1];
+ if(items[key])return {mode:'exact',entry:items[key]};const same=newest(ex+'|'+symbol+'|');if(same)return {mode:'symbol',entry:same};const other=newest('');return other?{mode:'other',entry:other}:null;}
+function paneScaleCarry(id,want,mode,volumeMax){const r=want?.range;if(!r||!(r.to>r.from))return null;if(mode==='exact'||(id==='rsi'))return r;if(mode!=='symbol')return null;
+ if(id==='volume'){if(!(want.vmax>0)||!(volumeMax>0))return null;const k=volumeMax/want.vmax;return {from:r.from*k,to:r.to*k};}return r;}
+function restorePaneScales(){const pick=paneScalePick(paneScaleStore(),paneScaleMarket());if(!pick?.entry?.panels||typeof studyPanels==='undefined'||!studyPanels)return;paneScaleRestoring=true;
+ const saved=pick.entry,sameMarket=pick.mode==='exact';
+ const apply=()=>{const volumeMax=paneScaleVolumeMax();for(const p of studyPanels.active()){const want=saved.panels[p.id],series=studyPanels.primary(p);if(!want||!series)continue;const scale=series.priceScale();
    if(want.log)scale.applyOptions({mode:LC.PriceScaleMode.Logarithmic});
-   if(want.auto===false){const r=sameMarket&&want.range&&want.range.to>want.range.from?want.range:scale.getVisibleRange();if(r&&r.to>r.from)scale.setVisibleRange({from:r.from,to:r.to});else scale.applyOptions({autoScale:false});}}
+   if(want.auto===false){const carried=paneScaleCarry(p.id,want,pick.mode,volumeMax),r=sameMarket&&want.range&&want.range.to>want.range.from?want.range:carried||scale.getVisibleRange();if(r&&r.to>r.from)scale.setVisibleRange({from:r.from,to:r.to});else scale.applyOptions({autoScale:false});}}
   paneScaleSig='';requestAnimationFrame(()=>{paneScaleRestoring=false;schedule();});};
  // 첫 그리기(자동 정렬 계산)가 끝난 다음 화면에서 적용합니다.
  requestAnimationFrame(()=>requestAnimationFrame(apply));}
