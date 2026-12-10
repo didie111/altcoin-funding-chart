@@ -7,7 +7,8 @@
   const quotes=new Map((tickers||[]).map(t=>[base(t.symbol||t.instId),t])),rows=new Map();
   for(const c of contracts||[]){
    const native=c.symbol||c.instId||'',coin=base(native);if(!coin||!/^[A-Z0-9]{1,40}$/.test(coin)||!/USDT(?:-SWAP)?$/.test(native))continue;
-   if(exchange==='BINANCE'&&(c.status!=='TRADING'||c.contractType!=='PERPETUAL'))continue;
+   // 바이낸스: 코인 무기한(PERPETUAL)에 더해 주식·원자재·지수 무기한(TRADIFI_PERPETUAL)도 받습니다.
+   if(exchange==='BINANCE'&&(c.status!=='TRADING'||!['PERPETUAL','TRADIFI_PERPETUAL'].includes(c.contractType)))continue;
    if(exchange==='BYBIT'&&(c.status!=='Trading'||c.contractType!=='LinearPerpetual'||c.settleCoin!=='USDT'))continue;
    if(exchange==='BITGET'&&c.symbolStatus&&!['normal','listed'].includes(c.symbolStatus))continue;
    if(exchange==='BINGX'&&c.status!==undefined&&Number(c.status)!==1)continue;
@@ -20,7 +21,8 @@
    if(['BYBIT','BITGET','MEXC'].includes(exchange)&&change!==null)change*=100;
    if(exchange==='OKX'){const open=numeric(t.open24h);change=price!==null&&open>0?(price-open)/open*100:null;}
    const listed=numeric(exchange==='BINANCE'?c.onboardDate:exchange==='BYBIT'?c.launchTime:exchange==='OKX'?c.listTime:null),listedAt=listed>1e11?Math.floor(listed/1000):listed;
-   rows.set(coin,{...(listedAt>0&&listedAt<Date.now()/1000?{listedAt}:{}),exchange,symbol:coin+'USDT',base:coin,native,price:price>0?price:null,change,volume:volume!==null?volume:null,volumeApprox:exchange==='OKX'});
+   const meta=exchange==='BINANCE'?{utype:String(c.underlyingType||'COIN'),tags:Array.isArray(c.underlyingSubType)?c.underlyingSubType.map(String):[],...(c.contractType==='TRADIFI_PERPETUAL'?{tradfi:true}:{})}:{};
+   rows.set(coin,{...(listedAt>0&&listedAt<Date.now()/1000?{listedAt}:{}),...meta,exchange,symbol:coin+'USDT',base:coin,native,price:price>0?price:null,change,volume:volume!==null?volume:null,volumeApprox:exchange==='OKX'});
   }
   return [...rows.values()].sort((a,b)=>(b.volume??-1)-(a.volume??-1)||a.base.localeCompare(b.base));
  }

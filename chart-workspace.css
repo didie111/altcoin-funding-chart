@@ -605,3 +605,22 @@ html[data-theme="light"]:not(.chart-touch-device) .chart-splitter::before{backgr
 /* 분할 칸 설정창: 칸이 화면 전체로 커지는 동안(한두 프레임)은 안 보이게 → 커진 뒤 한 번에 표시 */
 dialog.cell-dialog-pending{visibility:hidden!important;animation:none!important}
 dialog.cell-dialog-pending::backdrop{opacity:0!important}
+/* ===== 종목 선택: 종류별 분류 + 안정·보통·위험 표시 ===== */
+.symbol-picker-cats{display:flex;align-items:center;gap:5px;padding:7px 16px;border-bottom:1px solid #344158;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.symbol-picker-cats::-webkit-scrollbar{display:none}
+.symbol-picker-cats button{flex:0 0 auto;font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid #3b4a63;background:#131c2c;color:#cbd5e1;cursor:pointer}
+.symbol-picker-cats button:hover{border-color:#60a5fa;color:#e2e8f0}
+.symbol-picker-cats button[aria-pressed=true]{background:#1d4ed8;border-color:#60a5fa;color:#fff;font-weight:700}
+.symbol-picker-theme{flex:0 0 auto;font-size:12px;padding:5px 8px;border-radius:999px;border:1px solid #3b4a63;background:#131c2c;color:#cbd5e1;max-width:150px}
+.symbol-picker-theme.active{background:#1d4ed8;border-color:#60a5fa;color:#fff;font-weight:700}
+.symbol-picker-risk-note{flex:0 0 auto;margin-left:auto;font-size:11px;color:#94a3b8;cursor:help;padding-left:6px}
+.symbol-risk{display:inline-flex;align-items:center;margin-left:6px;padding:0 6px;height:16px;border-radius:4px;font-size:10.5px;font-weight:800;vertical-align:2px;line-height:1;cursor:help}
+.symbol-risk[data-level=safe]{color:#4ade80;background:#16a34a26;border:1px solid #22c55e66}
+.symbol-risk[data-level=mid]{color:#fbbf24;background:#f59e0b1f;border:1px solid #f59e0b55}
+.symbol-risk[data-level=risk]{color:#f87171;background:#dc262626;border:1px solid #ef444466}
+html[data-theme="light"] .symbol-picker-cats button,html[data-theme="light"] .symbol-picker-theme{background:#fff;border-color:#cbd5e1;color:#334155}
+html[data-theme="light"] .symbol-picker-cats button[aria-pressed=true],html[data-theme="light"] .symbol-picker-theme.active{background:#2563eb;border-color:#2563eb;color:#fff}
+html[data-theme="light"] .symbol-risk[data-level=safe]{color:#15803d;background:#dcfce7}
+html[data-theme="light"] .symbol-risk[data-level=mid]{color:#b45309;background:#fef3c7}
+html[data-theme="light"] .symbol-risk[data-level=risk]{color:#b91c1c;background:#fee2e2}
+@media(max-width:700px){.symbol-picker-cats{padding:6px 10px}.symbol-picker-cats button,.symbol-picker-theme{font-size:11.5px;padding:5px 9px}}
