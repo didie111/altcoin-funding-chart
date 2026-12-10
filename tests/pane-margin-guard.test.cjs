@@ -58,7 +58,7 @@ test('늘린 지표 축은 거래소·종목·타임프레임마다 따로 기�
  const items=ctx.store({market:'BINANCE|BTCUSDT|4h',panels:{rsi:{auto:false,range:{from:10,to:90}}}});
  assert.ok(items['BINANCE|BTCUSDT|4h'],'예전 저장 형식도 읽음');
  items['BINANCE|BTCUSDT|1h']={at:5,panels:{volume:{auto:false,range:{from:0,to:200},vmax:100}}};items['BINANCE|ETHUSDT|4h']={at:9,panels:{}};
- assert.equal(ctx.pick(items,'BINANCE|BTCUSDT|4h').mode,'exact');
+ assert.equal(ctx.pick(items,'BINANCE|BTCUSDT|4h').mode,'symbol','다른 타임프레임에서 더 최근에 바꾼 축을 이어받음');assert.equal(ctx.pick(items,'BINANCE|BTCUSDT|1h').mode,'exact');
  assert.equal(ctx.pick(items,'BINANCE|BTCUSDT|15m').mode,'symbol');assert.equal(ctx.pick(items,'BINANCE|BTCUSDT|15m').entry.at,5,'같은 종목 중 가장 최근');
  assert.equal(ctx.pick(items,'BINANCE|SOLUSDT|4h').mode,'other');
  assert.deepEqual(JSON.parse(JSON.stringify(ctx.carry('volume',{range:{from:0,to:200},vmax:100},'symbol',25))),{from:0,to:50},'거래량은 화면 최대 거래량 비율로');
