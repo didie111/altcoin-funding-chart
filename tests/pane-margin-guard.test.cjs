@@ -92,3 +92,6 @@ test('좁은 칸에서 위쪽 등락률 배지가 숨겨지면 작은 등락률�
 
 test('좁은 칸 등락률은 코인 이름 버튼 바로 아래(위쪽 막대를 늘려서) 보여 준다',()=>{
  assert.match(source,/bar\.classList\.toggle\('has-change-under',show\)/);const css=require('fs').readFileSync(require('path').join(__dirname,'..','chart-workspace.css'),'utf8');assert.match(css,/#chartTopbar\.has-change-under\{height:auto!important;padding-bottom:19px!important\}/);assert.doesNotMatch(css,/#chartTopbar\.has-change-under\{position:relative/);});
+test('버튼이 지표 구분선 끌기 영역(z 50)보다 위라서 먼저 눌린다(전체화면·이름 접기·이름표 버튼·A/L)',()=>{
+ const css=require('fs').readFileSync(require('path').join(__dirname,'..','chart-workspace.css'),'utf8');
+ assert.match(css,/#chartFullscreenZone,#chartLegendToggle\{z-index:52!important\}/);assert.match(css,/#unified-chart \.panel-controls-layer\{z-index:51\}/);});

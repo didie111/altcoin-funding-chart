@@ -595,3 +595,7 @@ html[data-theme="light"]:not(.chart-touch-device) .chart-splitter::before{backgr
 .chart-touch-device #chartChangeMini{height:16px;font-size:10.5px}
 /* 지표 구분선: 터치로 끌 때 화면이 스크롤되지 않게 */
 #unified-chart td[colspan="3"]{touch-action:none}
+/* [누르는 순서] 지표 구분선의 끌기 영역(라이브러리, 위아래 15px·z 50)이 가까운 버튼을 덮어 전체화면(⛶)·숨기기(👁) 등이 잘 안 눌렸습니다.
+   버튼들을 구분선 끌기 영역보다 위에 둬서 버튼이 먼저 눌리게 합니다(이름표 줄 자체는 누름을 통과시키므로 빈 곳에서는 구분선 끌기 그대로). */
+#chartFullscreenZone,#chartLegendToggle{z-index:52!important}
+#unified-chart .panel-controls-layer{z-index:51}/* 이름표(👁 ⚙ …)·A/L이 들어 있는 층. 층 자체는 누름을 통과시킴 */
