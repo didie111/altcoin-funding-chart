@@ -14,5 +14,8 @@ test('moving a boundary keeps both neighbours at least the minimum size and the 
 test('workspace attaches the resizer; sizes are stored per device and split count; height ignored in fullscreen',()=>{
  const ws=fs.readFileSync(path.join(__dirname,'..','chart-workspace.js'),'utf8'),src=fs.readFileSync(path.join(__dirname,'..','chart-layout-resize.js'),'utf8'),css=fs.readFileSync(path.join(__dirname,'..','chart-workspace.css'),'utf8'),html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
  assert.match(ws,/win\.ChartLayoutResize\?\.attach\?\.\(\{grid,workspace:api\.workspace,doc\}\)/);assert.match(html,/chart-layout-resize\.js\?v=/);
- assert.match(src,/return all\?\.\[kind\(\)\]\?\.\[count\(\)\]\|\|null;/);assert.match(src,/on=Number\.isFinite\(h\)&&h>0&&!fullscreen\(\)/);assert.match(src,/if\(!saved\|\|count\(\)<2\|\|maximized\(\)\)return null;/);
+ assert.match(src,/on=Number\.isFinite\(h\)&&h>0&&!fullscreen\(\)/);assert.match(src,/if\(!saved\|\|count\(\)<2\|\|maximized\(\)\)return null;/);
  assert.match(css,/#chartGrid\.chart-grid-resizing iframe\{pointer-events:none\}/);assert.match(css,/html:not\(\.chart-mobile-page\) #chartWorkspace\.chart-height-custom\{/);});
+test('a maximized cell (one chart on screen) uses the 1-split height, not the split layout height',()=>{
+ const src=fs.readFileSync(path.join(__dirname,'..','chart-layout-resize.js'),'utf8');
+ assert.match(src,/const sizeKey=\(\)=>maximized\(\)\?1:count\(\);/);assert.match(src,/return all\?\.\[kind\(\)\]\?\.\[sizeKey\(\)\]\|\|null;/);});

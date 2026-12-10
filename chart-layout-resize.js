@@ -58,8 +58,10 @@
   const fullscreen=()=>html.classList.contains('chart-workspace-fullscreen')||workspace.classList.contains('chart-fullscreen-fallback')||Boolean(doc.fullscreenElement&&(doc.fullscreenElement===workspace||doc.fullscreenElement.contains?.(grid)));
   const cells=()=>[...grid.children].filter(el=>el.classList?.contains('chart-cell'));
   const minCell=()=>touch()?{w:90,h:90}:{w:150,h:110};
-  const entry=()=>{const all=store.read();return all?.[kind()]?.[count()]||null;};
-  const saveEntry=patch=>{const all=store.read(),k=kind(),n=count();all[k]=all[k]&&typeof all[k]==='object'?all[k]:{};const next={...(all[k][n]||{}),...patch};for(const key of Object.keys(next))if(next[key]==null)delete next[key];if(Object.keys(next).length)all[k][n]=next;else delete all[k][n];store.write(all);};
+  // 칸 하나를 최대화하면 화면에는 차트 하나만 보이므로 1분할의 세로 길이를 씁니다(예: 7분할에서 늘린 길이가 최대화한 칸에 따라오지 않게).
+  const sizeKey=()=>maximized()?1:count();
+  const entry=()=>{const all=store.read();return all?.[kind()]?.[sizeKey()]||null;};
+  const saveEntry=patch=>{const all=store.read(),k=kind(),n=sizeKey();all[k]=all[k]&&typeof all[k]==='object'?all[k]:{};const next={...(all[k][n]||{}),...patch};for(const key of Object.keys(next))if(next[key]==null)delete next[key];if(Object.keys(next).length)all[k][n]=next;else delete all[k][n];store.write(all);};
   function clearCells(){for(const el of cells())for(const p of ['position','left','top','width','height'])el.style.removeProperty(p);grid.classList.remove('chart-grid-custom');state.applied=false;}
   function measure(){
    const box=grid.getBoundingClientRect(),items=cells().map((el,index)=>{const r=el.getBoundingClientRect();return {index,top:r.top-box.top,bottom:r.bottom-box.top,left:r.left-box.left,right:r.right-box.left,width:r.width,height:r.height};}).filter(i=>i.width>0&&i.height>0);
@@ -121,7 +123,7 @@
   function apply(d){
    const dx=d.lastX-d.x,dy=d.lastY-d.y,min=minCell();
    if(d.kind==='height'){
-    const rows=Math.max(1,(entry()?.model?.rows?.length)||measure().rows.length||1),minH=count()>1?rows*min.h+GAP*(rows-1):touch()?260:300,maxH=touch()?2600:4000;
+    const rows=Math.max(1,(entry()?.model?.rows?.length)||measure().rows.length||1),minH=sizeKey()>1?rows*min.h+GAP*(rows-1):touch()?260:300,maxH=touch()?2600:4000;
     const h=Math.round(Math.max(minH,Math.min(maxH,d.startHeight+dy)));saveEntry({height:h});applyHeight();return;
    }
    const model=JSON.parse(JSON.stringify(d.startModel));
