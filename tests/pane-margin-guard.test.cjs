@@ -95,3 +95,10 @@ test('좁은 칸 등락률은 코인 이름 버튼 바로 아래(위쪽 막대�
 test('버튼이 지표 구분선 끌기 영역(z 50)보다 위라서 먼저 눌린다(전체화면·이름 접기·이름표 버튼·A/L)',()=>{
  const css=require('fs').readFileSync(require('path').join(__dirname,'..','chart-workspace.css'),'utf8');
  assert.match(css,/#chartFullscreenZone,#chartLegendToggle\{z-index:52!important\}/);assert.match(css,/#unified-chart \.panel-controls-layer\{z-index:51\}/);});
+test('볼린저 이름표: 휴대폰 두 번 탭은 다른 지표처럼 도구 펼치기, 마우스 더블클릭은 설정',()=>{
+ const ind=require('fs').readFileSync(require('path').join(__dirname,'..','indicators.js'),'utf8');
+ assert.match(ind,/this\.titleTapped\('bb'\)/);assert.match(ind,/row\.classList\.toggle\('pane-tools-open', open\);/);assert.match(ind,/if \(this\.bbLegend\) this\.bbLegend\.__posSig = null;/);});
+test('분할 칸에서 설정창을 열면 그 칸을 화면 전체로 띄웠다가 닫으면 원래대로',()=>{
+ const ws=require('fs').readFileSync(require('path').join(__dirname,'..','chart-workspace.js'),'utf8'),css=require('fs').readFileSync(require('path').join(__dirname,'..','chart-workspace.css'),'utf8');
+ assert.match(ws,/proto\.showModal=function\(\.\.\.args\)\{watch\(this\);send\(\{type:'cell-dialog',open:true\}\)/);assert.match(ws,/if\(data\.type==='cell-dialog'\)/);
+ assert.match(css,/#chartGrid \.chart-cell\.chart-cell-dialog-open\{position:fixed!important;/);});

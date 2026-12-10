@@ -84,6 +84,16 @@
   function setActiveThresholds(value,index=active){const v=validThresholds(value);if(!v||embedded||mode<2||!(index>0))return false;const frame=frames.find(f=>Number(f.dataset.chartCell)===index);if(!frame)return false;cellThresholds[index]=v;deliver(frame,{type:'thresholds-set',value:v});notify();return true;}
   let lastControls='';
   if(embedded)doc.documentElement.classList.add('chart-embedded');
+  // [분할 칸 설정창을 1분할 크기로] 칸 안에서 설정창(dialog)을 열면 바깥 페이지에 알려, 그동안 이 칸을 화면 전체 크기로 띄웁니다.
+  // 설정창이 칸 크기에 갇혀 작게 나오던 문제. 닫으면 원래 칸 크기로 돌아갑니다.
+  if(embedded&&win.HTMLDialogElement&&!win.HTMLDialogElement.prototype.__cellDialogPatched){
+   const proto=win.HTMLDialogElement.prototype,showModal=proto.showModal,show=proto.show;proto.__cellDialogPatched=true;
+   const openCount=()=>[...doc.querySelectorAll('dialog[open]')].length;
+   const report=()=>send({type:'cell-dialog',open:openCount()>0});
+   const watch=dialog=>{if(dialog.__cellDialogWatched)return;dialog.__cellDialogWatched=true;dialog.addEventListener('close',()=>setTimeout(report,0));};
+   proto.showModal=function(...args){watch(this);send({type:'cell-dialog',open:true});return showModal.apply(this,args);};
+   proto.show=function(...args){watch(this);send({type:'cell-dialog',open:true});return show.apply(this,args);};
+  }
   function syncMobileViewport(){
    if(embedded||disposed||!isTouch()||workspaceFullscreen)return;
    const next=normalMobileViewport(mobileViewport,doc.documentElement.clientWidth||win.innerWidth,win.innerHeight,win.screen?.orientation?.angle??win.orientation);
@@ -266,6 +276,7 @@
     win.addEventListener('message',event=>{
      if(event.origin!==win.location.origin||event.data?.channel!==channel)return;
      const frame=frames.find(f=>f.contentWindow===event.source);if(!frame)return;const index=Number(frame.dataset.chartCell),data=event.data;
+     if(data.type==='cell-dialog'){const on=!!data.open;frame.classList.toggle('chart-cell-dialog-open',on);doc.documentElement.classList.toggle('chart-cell-dialog-active',frames.some(f=>f.classList.contains('chart-cell-dialog-open')));return;}
      if(data.type==='market'){markets[index]=market(data.market);scheduleChanges();signalViews[index]=null;signalRevisions[index]=Number.isInteger(data.revision)?data.revision:null;persist();if(active===index){notify();notifySignals();}}
      else if(data.type==='signals'){
       const value=data.value;if(!value||!sameMarket(value.market,markets[index])||value.revision!==signalRevisions[index])return;

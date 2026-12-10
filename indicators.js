@@ -1522,7 +1522,10 @@ class StudyPanelManager {
     left.className = 'pane-header-left';
     const title = document.createElement('button');
     title.type = 'button'; title.className = 'panel-title'; title.title = '볼린저 밴드 · 더블클릭: 설정';
-    title.ondblclick = () => this.openBollingerSettings();
+    // 다른 지표 이름표와 같게: 마우스 더블클릭은 설정, 휴대폰 두 번 탭은 도구 버튼 펼치기(한 번 더 탭하면 접기)
+    title.addEventListener('pointerdown', e => { this.titlePointer = e.pointerType || 'mouse'; });
+    title.onclick = () => { if (this.titlePointer === 'touch' || this.titlePointer === 'pen') this.titleTapped('bb'); };
+    title.ondblclick = () => { if (this.titlePointer === 'touch' || this.titlePointer === 'pen') return; this.openBollingerSettings(); };
     const values = document.createElement('span');
     values.className = 'panel-values';
     values.title = '위 밴드 · 중간선 · 아래 밴드';
@@ -1548,9 +1551,11 @@ class StudyPanelManager {
     const show = this.bb.active && item && !this.priceCollapsed() && (!this.maximized || this.maximized.id === 'price') && item.height > 70;
     if (!show) { if (!row.hidden) { row.hidden = true; row.__posSig = null; } return; }
     const top = item.top + 4 + (this.headers.get('price')?.offsetHeight || 24) + 2 + 'px', width = Math.max(0, chart.timeScale().width() - 12) + 'px', off = this.bb.hidden || !this.isVisible(price);
-    const sig = [top, width, off].join('|');
+    const open = this.toolsOpen === 'bb';
+    const sig = [top, width, off, open].join('|');
     if (row.__posSig === sig && !row.hidden) return;
     row.__posSig = sig; row.hidden = false; row.style.top = top; row.style.width = width;
+    row.classList.toggle('pane-tools-open', open);
     row.classList.toggle('study-hidden', off);
     row.querySelector('[data-panel-action="hide"]').setAttribute('aria-pressed', String(off));
   }
@@ -1863,6 +1868,7 @@ class StudyPanelManager {
   setToolsOpen(id) {
     this.toolsOpen = id;
     for (const h of this.headers.values()) h.__posSig = null;
+    if (this.bbLegend) this.bbLegend.__posSig = null;
     for (const c of this.scaleControls.values()) c.__posSig = null;
     this.position();
     schedule();

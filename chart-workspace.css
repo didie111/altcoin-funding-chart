@@ -366,7 +366,8 @@ html[data-theme="light"] #drawingHistoryControls :is(#drawingUndo,#drawingRedo):
 html[data-theme="light"] .bb-legend .panel-values{color:#1d4ed8}
 html[data-theme="light"] .indicator-add-menu .indicator-add-target{background:#dbeafe;color:#1e3a8a}
 /* 좁은 분할 칸: 볼린저 밴드 줄은 버튼이 3개뿐이라 삭제 버튼도 늘 보이게 (이름은 짧게) */
-@container (max-width:260px){.chart-touch-overview .pane-header.bb-legend [data-panel-action="remove"]{display:flex!important}.chart-touch-overview .bb-legend .panel-title{max-width:64px}}
+/* 볼린저 이름표도 다른 지표처럼: 좁은 칸에서는 삭제 버튼을 숨겼다가 이름 두 번 탭(도구 펼침) 때 보임 */
+@container (max-width:260px){.chart-touch-overview .pane-header.bb-legend.pane-tools-open [data-panel-action="remove"]{display:flex!important}.chart-touch-overview .bb-legend .panel-title{max-width:64px}}
 
 /* 전체화면: 각 차트 칸 위쪽 막대의 "지표＋" 버튼(전체화면이 아닐 때는 위쪽 보기 설정의 "지표 ＋"를 씀) */
 #drawingHistoryControls #cellIndicatorsBtn{display:none}
@@ -599,3 +600,5 @@ html[data-theme="light"]:not(.chart-touch-device) .chart-splitter::before{backgr
    버튼들을 구분선 끌기 영역보다 위에 둬서 버튼이 먼저 눌리게 합니다(이름표 줄 자체는 누름을 통과시키므로 빈 곳에서는 구분선 끌기 그대로). */
 #chartFullscreenZone,#chartLegendToggle{z-index:52!important}
 #unified-chart .panel-controls-layer{z-index:51}/* 이름표(👁 ⚙ …)·A/L이 들어 있는 층. 층 자체는 누름을 통과시킴 */
+/* 분할 칸에서 설정창을 열면 그 칸을 화면 전체 크기로(1분할과 같은 크기의 설정창). 닫으면 원래대로 */
+#chartGrid .chart-cell.chart-cell-dialog-open{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;z-index:3000!important;border:0!important;border-radius:0!important;margin:0!important}
