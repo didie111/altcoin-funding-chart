@@ -102,3 +102,6 @@ test('분할 칸에서 설정창을 열면 그 칸을 화면 전체로 띄웠다
  const ws=require('fs').readFileSync(require('path').join(__dirname,'..','chart-workspace.js'),'utf8'),css=require('fs').readFileSync(require('path').join(__dirname,'..','chart-workspace.css'),'utf8');
  assert.match(ws,/proto\.showModal=function\(\.\.\.args\)\{watch\(this\);send\(\{type:'cell-dialog',open:true\}\)/);assert.match(ws,/if\(data\.type==='cell-dialog'\)/);
  assert.match(css,/#chartGrid \.chart-cell\.chart-cell-dialog-open\{position:fixed!important;/);});
+test('분할 칸 설정창은 칸이 화면 전체로 커질 때까지 숨겼다가 한 번에 보인다',()=>{
+ const ws=require('fs').readFileSync(require('path').join(__dirname,'..','chart-workspace.js'),'utf8'),css=require('fs').readFileSync(require('path').join(__dirname,'..','chart-workspace.css'),'utf8');
+ assert.match(ws,/dialog\.classList\.add\('cell-dialog-pending'\)/);assert.match(ws,/proto\.showModal=function\(\.\.\.args\)\{watch\(this\);hold\(this\);/);assert.match(css,/dialog\.cell-dialog-pending\{visibility:hidden!important/);});

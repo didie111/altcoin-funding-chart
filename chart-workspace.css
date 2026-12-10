@@ -602,3 +602,6 @@ html[data-theme="light"]:not(.chart-touch-device) .chart-splitter::before{backgr
 #unified-chart .panel-controls-layer{z-index:51}/* 이름표(👁 ⚙ …)·A/L이 들어 있는 층. 층 자체는 누름을 통과시킴 */
 /* 분할 칸에서 설정창을 열면 그 칸을 화면 전체 크기로(1분할과 같은 크기의 설정창). 닫으면 원래대로 */
 #chartGrid .chart-cell.chart-cell-dialog-open{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;z-index:3000!important;border:0!important;border-radius:0!important;margin:0!important}
+/* 분할 칸 설정창: 칸이 화면 전체로 커지는 동안(한두 프레임)은 안 보이게 → 커진 뒤 한 번에 표시 */
+dialog.cell-dialog-pending{visibility:hidden!important;animation:none!important}
+dialog.cell-dialog-pending::backdrop{opacity:0!important}

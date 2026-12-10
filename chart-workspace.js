@@ -91,8 +91,12 @@
    const openCount=()=>[...doc.querySelectorAll('dialog[open]')].length;
    const report=()=>send({type:'cell-dialog',open:openCount()>0});
    const watch=dialog=>{if(dialog.__cellDialogWatched)return;dialog.__cellDialogWatched=true;dialog.addEventListener('close',()=>setTimeout(report,0));};
-   proto.showModal=function(...args){watch(this);send({type:'cell-dialog',open:true});return showModal.apply(this,args);};
-   proto.show=function(...args){watch(this);send({type:'cell-dialog',open:true});return show.apply(this,args);};
+   // 칸이 화면 전체로 커질 때까지 설정창을 투명하게 두었다가 한 번에 보여 줍니다(작은 칸에 먼저 떴다가 커지는 깜빡임 방지).
+   const full=()=>{try{return win.innerWidth>=win.parent.innerWidth-2&&win.innerHeight>=win.parent.innerHeight-2;}catch{return true;}};
+   const hold=dialog=>{if(full())return;dialog.classList.add('cell-dialog-pending');let done=false,timer=0;const reveal=()=>{if(done)return;done=true;clearTimeout(timer);win.removeEventListener('resize',onResize);dialog.classList.remove('cell-dialog-pending');};
+    const onResize=()=>{if(full())win.requestAnimationFrame(reveal);};win.addEventListener('resize',onResize);timer=win.setTimeout(reveal,700);};
+   proto.showModal=function(...args){watch(this);hold(this);send({type:'cell-dialog',open:true});return showModal.apply(this,args);};
+   proto.show=function(...args){watch(this);hold(this);send({type:'cell-dialog',open:true});return show.apply(this,args);};
   }
   function syncMobileViewport(){
    if(embedded||disposed||!isTouch()||workspaceFullscreen)return;
