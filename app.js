@@ -741,11 +741,7 @@ const LEGEND_KEY = 'funding-chart-legend-collapsed';
 let legendCollapsed = false;
 try { legendCollapsed = localStorage.getItem(LEGEND_KEY) === '1'; } catch {}
 const legendStyle = document.createElement('style');
-// [아이콘 우선순위] 지표 이름을 감춰도 '지표 숨기기(👁)'는 남깁니다(전체화면 ⛶ > 지표 숨기기 👁 > 이름 감추기 ⌃ > 설정·메뉴·A/L 순).
-// 이름·값·설정·메뉴·이동 버튼만 감추고, 👁 은 접기 버튼(⌃) 오른쪽에 작게 남깁니다.
-legendStyle.textContent = '.legend-collapsed .pane-header-left > :not(.pane-tools),.legend-collapsed .pane-tools > button:not([data-panel-action="hide"]),.legend-collapsed .pane-move-tools{display:none!important}'
- + '.legend-collapsed .pane-header{padding-left:30px!important;background:transparent!important;border-color:transparent!important;box-shadow:none!important;pointer-events:none}'
- + '.legend-collapsed .pane-header [data-panel-action="hide"]{pointer-events:auto}';
+legendStyle.textContent = '.legend-collapsed .pane-header-left{display:none!important}';
 document.head.append(legendStyle);
 const legendToggle = document.createElement('button');
 legendToggle.id = 'chartLegendToggle';

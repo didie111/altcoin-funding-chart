@@ -1925,28 +1925,7 @@ class StudyPanelManager {
 
   // A·L 버튼이 실시간 가격표(초록/빨강 라벨) 위에 겹치면 라벨을 위아래로 끌어 가격축을 조절할 수 없었습니다(좁은 분할 칸).
   // 기본은 패널 아래쪽, 라벨과 겹치면 패널 위쪽, 둘 다 겹치면(아주 낮은 패널) 라벨 바로 아래나 위로 비켜 둡니다.
-  // [아이콘 우선순위] 전체화면 버튼(⛶)이 제일 우선: A·L이 그 자리와 겹치면 패널 위쪽으로 올리고, 그래도 겹치면 이 패널의 A·L만 숨깁니다.
-  fullscreenBlock(item, controls, top) {
-    const zone = document.getElementById('chartFullscreenZone');
-    if (!zone || zone.hidden || !zone.offsetWidth) return false;
-    const host = zone.offsetParent || zone.parentElement;
-    const hb = host?.getBoundingClientRect(), zb = zone.getBoundingClientRect();
-    if (!hb || !zb.width) return false;
-    const zl = zb.left - hb.left, zt = zb.top - hb.top, zr = zl + zb.width, zbtm = zt + zb.height;
-    const left = chart.timeScale().width() + 4, w = controls.offsetWidth || 44, h = controls.offsetHeight || 26;
-    return left < zr && left + w > zl && top < zbtm && top + h > zt;
-  }
-
   scaleControlTop(p, item, controls) {
-    const raw = this.scaleControlTopRaw(p, item, controls);
-    if (controls.__beside || !this.fullscreenBlock(item, controls, raw)) return raw;
-    const up = item.top + 2;
-    if (!this.fullscreenBlock(item, controls, up) && up + (controls.offsetHeight || 26) <= item.bottom) return up;
-    controls.__yieldFullscreen = true;
-    return raw;
-  }
-
-  scaleControlTopRaw(p, item, controls) {
     const bottomTop = Math.max(item.top + 2, item.bottom - 28);
     const label = p.id === 'price' ? document.getElementById('barCountdown') : null;
     if (!label || label.hidden) return bottomTop;
@@ -1975,16 +1954,15 @@ class StudyPanelManager {
       const hover = hoveredPriceAxisPaneIndex === item.index;
       const open = this.toolsOpen === p.id;
       controls.__beside = false;
-      controls.__yieldFullscreen = false;
       const top = this.scaleControlTop(p, item, controls) + 'px';
       const ownLeft = controls.__beside ? Math.max(2, chart.timeScale().width() - (controls.offsetWidth || 44) - 3) + 'px' : left;
       // 이름표 도구를 펼친 동안(이름 두 번 톡)은 A·L을 잠시 숨겨 도구 버튼이 모두 보이게 합니다.
       const yieldToTools = controls.__beside && open;
-      const sig = [ownLeft, top, hidden, hover, auto, log, open, yieldToTools, controls.__yieldFullscreen].join('|');
+      const sig = [ownLeft, top, hidden, hover, auto, log, open, yieldToTools].join('|');
       if (controls.__posSig === sig) continue;
 
       controls.__posSig = sig;
-      controls.hidden = hidden || yieldToTools || controls.__yieldFullscreen;
+      controls.hidden = hidden || yieldToTools;
       controls.style.left = ownLeft;
       controls.style.top = top;
       controls.classList.toggle('beside-axis', controls.__beside);
